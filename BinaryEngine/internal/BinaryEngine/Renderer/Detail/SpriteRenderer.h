@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <vector>
 
@@ -48,7 +49,7 @@ namespace BinaryEngine::Detail {
 
 	private:
 		std::vector<SpriteCommand> m_Commands;
-		::SDL_GPUSampler* m_Sampler{ nullptr };
+		std::array<::SDL_GPUSampler*, 2> m_Samplers{};
 	};
 
 }

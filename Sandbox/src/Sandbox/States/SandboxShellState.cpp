@@ -4,6 +4,7 @@
 #include <BinaryEngine/Core/FrameClock.h>
 #include <BinaryEngine/Renderer/Font.h>
 #include <BinaryEngine/Renderer/Renderer.h>
+#include <BinaryEngine/Renderer/RendererSpecification.h>
 #include <BinaryEngine/Renderer/TextSpecification.h>
 #include <BinaryEngine/Scene/Components.h>
 #include <BinaryEngine/State/StateManager.h>
@@ -192,7 +193,7 @@ namespace Sandbox {
 
 	void SandboxShellState::CreateOverlay()
 	{
-		const BinaryEngine::AssetHandle fontHandle{ m_Context.assetManager.LoadAsset<BinaryEngine::Font>(s_OverlayFontPath, m_Context.renderer) };
+		const BinaryEngine::AssetHandle fontHandle{ m_Context.assetManager.LoadAsset<BinaryEngine::Font>(s_OverlayFontPath, m_Context.renderer, BinaryEngine::FontSpecification{ .Filter{ BinaryEngine::TextureFilter::Linear } }) };
 		const std::shared_ptr<BinaryEngine::Font> font{ m_Context.assetManager.GetAsset<BinaryEngine::Font>(fontHandle) };
 		if (!font || !font->IsValid())
 		{

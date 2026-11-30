@@ -192,6 +192,7 @@ namespace BinaryEngine {
 		void InitialiseRenderers(const Renderer& renderer);
 		void CalculateCullBounds(const glm::mat4& inverseViewProjection);
 		bool IsSpriteCulled(const Transform& transform, const Vector2f& quadSize) const;
+		TextureFilter ResolveTextureFilter(const Texture2D& texture) const;
 	};
 
 	Renderer::Renderer(const Window& window, const RendererSpecification& specification) :
@@ -476,6 +477,7 @@ namespace BinaryEngine {
 			return;
 		}
 
+		const TextureFilter filter{ m_Data->ResolveTextureFilter(font.GetTexture()) };
 		const float glyphScale{ specification.Size / font.GetPixelSize() };
 
 		const float verticalSign{ specification.Space == RenderSpace::World ? -1.0f : 1.0f };
@@ -495,7 +497,7 @@ namespace BinaryEngine {
 			const float bottom{ (glyph.Position.y + glyph.Size.y) * glyphScale * verticalSign };
 
 			const std::uint32_t commandIndex{ m_Data->m_SpriteRenderer.AddCommand(basis.Translation + basis.AxisX * left + basis.AxisY * top, basis.AxisX * (right - left), basis.AxisY * (bottom - top), glyph.UVMin, glyph.UVMax, specification.FillColor) };
-			m_Data->m_Queue.AddEntry(m_Data->m_SpriteRenderer.GetRenderState(), nativeTexture, commandIndex, transform.Position.z, Detail::BatchRendererType::Sprite, specification.Space);
+			m_Data->m_Queue.AddEntry(m_Data->m_SpriteRenderer.GetRenderState(), nativeTexture, filter, commandIndex, transform.Position.z, Detail::BatchRendererType::Sprite, specification.Space);
 
 			m_Data->m_Statistics.glyphCount++;
 		}
@@ -579,7 +581,7 @@ namespace BinaryEngine {
 		const Vector2f edgeY{ basis.AxisY * quadSize.y };
 
 		const std::uint32_t commandIndex{ m_SpriteRenderer.AddCommand(basis.Translation - (edgeX + edgeY) * 0.5f, edgeX, edgeY, { uvMin.x, uvMax.y }, { uvMax.x, uvMin.y }, Color{ 0xFF, 0xFF, 0xFF, m_Specification.DefaultAlpha }) };
-		m_Queue.AddEntry(m_SpriteRenderer.GetRenderState(), nativeTexture, commandIndex, transform.Position.z, Detail::BatchRendererType::Sprite, RenderSpace::World);
+		m_Queue.AddEntry(m_SpriteRenderer.GetRenderState(), nativeTexture, ResolveTextureFilter(texture), commandIndex, transform.Position.z, Detail::BatchRendererType::Sprite, RenderSpace::World);
 	}
 
 	void Renderer::RendererData::SubmitShape(Detail::ShapeType shapeType, const Transform& transform, const ShapeSpecification& specification)
@@ -606,7 +608,7 @@ namespace BinaryEngine {
 		const float margin{ space == RenderSpace::Screen ? m_ScreenShapeMargin : m_WorldShapeMargin };
 
 		const std::uint32_t commandIndex{ m_ShapeRenderer.AddCommand(shapeType, center, edgeX, edgeY, halfSize, margin, color, outlineThickness) };
-		m_Queue.AddEntry(m_ShapeRenderer.GetRenderState(), nullptr, commandIndex, sortZ, Detail::BatchRendererType::Shape, space);
+		m_Queue.AddEntry(m_ShapeRenderer.GetRenderState(), nullptr, TextureFilter::Nearest, commandIndex, sortZ, Detail::BatchRendererType::Shape, space);
 	}
 
 	void Renderer::RendererData::ResetFrame()
@@ -821,6 +823,11 @@ namespace BinaryEngine {
 			|| transform.Position.x - radius > m_CullBounds.maxX
 			|| transform.Position.y + radius < m_CullBounds.minY
 			|| transform.Position.y - radius > m_CullBounds.maxY;
+	}
+
+	TextureFilter Renderer::RendererData::ResolveTextureFilter(const Texture2D& texture) const
+	{
+		return texture.m_Filter.value_or(m_Specification.TextureFilter);
 	}
 
 }

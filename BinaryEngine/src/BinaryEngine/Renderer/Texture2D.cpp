@@ -18,11 +18,12 @@ namespace BinaryEngine {
 	}
 
 	Texture2D::Texture2D(Texture2D&& other) :
-		m_Device(other.m_Device), m_Texture(other.m_Texture), m_Size(other.m_Size)
+		m_Device(other.m_Device), m_Texture(other.m_Texture), m_Size(other.m_Size), m_Filter(other.m_Filter)
 	{
 		other.m_Device = nullptr;
 		other.m_Texture = nullptr;
 		other.m_Size = { 0, 0 };
+		other.m_Filter.reset();
 	}
 
 	Texture2D& Texture2D::operator=(Texture2D&& other)
@@ -37,16 +38,18 @@ namespace BinaryEngine {
 			m_Device = other.m_Device;
 			m_Texture = other.m_Texture;
 			m_Size = other.m_Size;
+			m_Filter = other.m_Filter;
 
 			other.m_Device = nullptr;
 			other.m_Texture = nullptr;
 			other.m_Size = { 0, 0 };
+			other.m_Filter.reset();
 		}
 
 		return *this;
 	}
 
-	void Texture2D::Load(const std::filesystem::path& filePath, const Renderer& renderer)
+	void Texture2D::Load(const std::filesystem::path& filePath, const Renderer& renderer, const TextureSpecification& specification)
 	{
 		int width{};
 		int height{};
@@ -63,7 +66,7 @@ namespace BinaryEngine {
 			return;
 		}
 
-		const bool textureCreated{ Create(renderer, textureData, { width, height }, pathString) };
+		const bool textureCreated{ Create(renderer, textureData, { width, height }, pathString, specification) };
 		stbi_image_free(textureData);
 
 		if (textureCreated)
@@ -72,7 +75,7 @@ namespace BinaryEngine {
 		}
 	}
 
-	bool Texture2D::Create(const Renderer& renderer, const void* pixels, Vector2i size, std::string_view debugName)
+	bool Texture2D::Create(const Renderer& renderer, const void* pixels, Vector2i size, std::string_view debugName, const TextureSpecification& specification)
 	{
 		if (!pixels || size.x <= 0 || size.y <= 0)
 		{
@@ -172,6 +175,7 @@ namespace BinaryEngine {
 		m_Device = device;
 		m_Texture = texture;
 		m_Size = size;
+		m_Filter = specification.Filter;
 		return true;
 	}
 

@@ -127,6 +127,8 @@ namespace BinaryEngine::Detail {
 			const RenderQueueEntry& entry{ m_Entries[scene.FirstEntry + (m_SortKeys[keyIndex] & s_SortKeyIndexMask)] };
 			std::vector<std::uint32_t>& drawOrder{ m_DrawOrders[static_cast<std::size_t>(entry.RendererType)] };
 
+			CORE_ASSERT(m_Batches.size() == firstBatchIndex || m_Batches.back().Texture != entry.Texture || m_Batches.back().Filter == entry.Filter, "Consecutive queue entries share a texture but not its filter. A texture has exactly one filter");
+
 			const bool startsNewBatch{ m_Batches.size() == firstBatchIndex
 				|| m_Batches.back().RendererType != entry.RendererType
 				|| m_Batches.back().State != entry.State
@@ -134,7 +136,7 @@ namespace BinaryEngine::Detail {
 
 			if (startsNewBatch)
 			{
-				m_Batches.emplace_back(entry.State, entry.Texture, entry.RendererType, static_cast<std::uint32_t>(drawOrder.size()), 0);
+				m_Batches.emplace_back(entry.State, entry.Texture, entry.Filter, entry.RendererType, static_cast<std::uint32_t>(drawOrder.size()), 0);
 			}
 
 			drawOrder.push_back(entry.CommandIndex);

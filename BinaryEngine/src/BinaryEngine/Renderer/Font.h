@@ -2,11 +2,13 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <vector>
 
 #include "BinaryEngine/Asset/Asset.h"
 #include "BinaryEngine/Asset/AssetTypes.h"
 #include "BinaryEngine/Core/Math.h"
+#include "BinaryEngine/Renderer/RendererSpecification.h"
 #include "BinaryEngine/Renderer/Texture2D.h"
 
 namespace BinaryEngine {
@@ -18,6 +20,7 @@ namespace BinaryEngine {
 		Vector2i AtlasSize{ 1024, 1024 };
 		std::uint32_t FirstCodepoint{ 32 };
 		std::uint32_t CodepointCount{ 95 };
+		std::optional<TextureFilter> Filter{};
 	};
 
 	struct GlyphMetrics {

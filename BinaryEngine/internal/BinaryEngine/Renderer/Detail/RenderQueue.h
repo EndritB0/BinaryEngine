@@ -10,6 +10,7 @@
 #include "BinaryEngine/Renderer/CameraSpecification.h"
 #include "BinaryEngine/Renderer/Detail/BatchRendererType.h"
 #include "BinaryEngine/Renderer/RenderSpace.h"
+#include "BinaryEngine/Renderer/RendererSpecification.h"
 
 struct SDL_GPUTexture;
 
@@ -22,6 +23,7 @@ namespace BinaryEngine::Detail {
 	struct RenderQueueEntry {
 		const RenderState* State{ nullptr };
 		::SDL_GPUTexture* Texture{ nullptr };
+		TextureFilter Filter{ TextureFilter::Nearest };
 		std::uint32_t CommandIndex{ 0 };
 		float SortZ{ 0.0f };
 		BatchRendererType RendererType{ BatchRendererType::Sprite };
@@ -31,6 +33,7 @@ namespace BinaryEngine::Detail {
 	struct RenderBatch {
 		const RenderState* State{ nullptr };
 		::SDL_GPUTexture* Texture{ nullptr };
+		TextureFilter Filter{ TextureFilter::Nearest };
 		BatchRendererType RendererType{ BatchRendererType::Sprite };
 		std::uint32_t FirstItem{ 0 };
 		std::uint32_t ItemCount{ 0 };
@@ -68,9 +71,9 @@ namespace BinaryEngine::Detail {
 			return false;
 		}
 
-		void AddEntry(const RenderState* state, ::SDL_GPUTexture* texture, std::uint32_t commandIndex, float sortZ, BatchRendererType rendererType, RenderSpace space)
+		void AddEntry(const RenderState* state, ::SDL_GPUTexture* texture, TextureFilter filter, std::uint32_t commandIndex, float sortZ, BatchRendererType rendererType, RenderSpace space)
 		{
-			m_Entries.emplace_back(state, texture, commandIndex, sortZ, rendererType, space);
+			m_Entries.emplace_back(state, texture, filter, commandIndex, sortZ, rendererType, space);
 		}
 
 		bool ConsumeDropWarning();

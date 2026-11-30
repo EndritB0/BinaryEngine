@@ -110,7 +110,7 @@ namespace BinaryEngine {
 
 		const std::vector<std::uint8_t> atlasPixels{ ExpandCoverageToRGBA(coverage) };
 
-		if (!m_Atlas.Create(renderer, atlasPixels.data(), specification.AtlasSize, pathString))
+		if (!m_Atlas.Create(renderer, atlasPixels.data(), specification.AtlasSize, pathString, { .Filter{ specification.Filter } }))
 		{
 			CORE_ERROR("[Font] Failed to upload font atlas: {}", pathString);
 			return;

@@ -30,6 +30,24 @@ namespace {
 		} };
 	}
 
+	SDL_GPUSampler* CreateSampler(SDL_GPUDevice* device, BinaryEngine::TextureFilter textureFilter)
+	{
+		const bool useLinearFiltering{ textureFilter == BinaryEngine::TextureFilter::Linear };
+		const SDL_GPUFilter filter{ useLinearFiltering ? SDL_GPU_FILTER_LINEAR : SDL_GPU_FILTER_NEAREST };
+		const SDL_GPUSamplerMipmapMode mipmapMode{ useLinearFiltering ? SDL_GPU_SAMPLERMIPMAPMODE_LINEAR : SDL_GPU_SAMPLERMIPMAPMODE_NEAREST };
+
+		SDL_GPUSamplerCreateInfo samplerInfo{
+			.min_filter{ filter },
+			.mag_filter{ filter },
+			.mipmap_mode{ mipmapMode },
+			.address_mode_u{ SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE },
+			.address_mode_v{ SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE },
+			.address_mode_w{ SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE },
+		};
+
+		return SDL_CreateGPUSampler(device, &samplerInfo);
+	}
+
 }
 
 namespace BinaryEngine::Detail {
@@ -68,24 +86,14 @@ namespace BinaryEngine::Detail {
 			return false;
 		}
 
-		const bool useLinearFiltering{ specification.TextureFilter == TextureFilter::Linear };
-		const SDL_GPUFilter filter{ useLinearFiltering ? SDL_GPU_FILTER_LINEAR : SDL_GPU_FILTER_NEAREST };
-		const SDL_GPUSamplerMipmapMode mipmapMode{ useLinearFiltering ? SDL_GPU_SAMPLERMIPMAPMODE_LINEAR : SDL_GPU_SAMPLERMIPMAPMODE_NEAREST };
-
-		SDL_GPUSamplerCreateInfo samplerInfo{
-			.min_filter{ filter },
-			.mag_filter{ filter },
-			.mipmap_mode{ mipmapMode },
-			.address_mode_u{ SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE },
-			.address_mode_v{ SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE },
-			.address_mode_w{ SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE },
-		};
-
-		m_Sampler = SDL_CreateGPUSampler(device, &samplerInfo);
-		if (!m_Sampler)
+		for (std::size_t filterIndex{ 0 }; filterIndex < m_Samplers.size(); filterIndex++)
 		{
-			CORE_ERROR("[Renderer] Failed to create sampler: {}", SDL_GetError());
-			return false;
+			m_Samplers[filterIndex] = CreateSampler(device, static_cast<TextureFilter>(filterIndex));
+			if (!m_Samplers[filterIndex])
+			{
+				CORE_ERROR("[Renderer] Failed to create sampler: {}", SDL_GetError());
+				return false;
+			}
 		}
 
 		m_Commands.reserve(specification.InitialQuadCapacity);
@@ -94,15 +102,18 @@ namespace BinaryEngine::Detail {
 
 	bool SpriteRenderer::IsValid() const
 	{
-		return QuadRenderer::IsValid() && m_Sampler;
+		return QuadRenderer::IsValid() && std::ranges::all_of(m_Samplers, [](const ::SDL_GPUSampler* sampler) { return sampler != nullptr; });
 	}
 
 	void SpriteRenderer::Release(::SDL_GPUDevice* device)
 	{
-		if (m_Sampler)
+		for (::SDL_GPUSampler*& sampler : m_Samplers)
 		{
-			SDL_ReleaseGPUSampler(device, m_Sampler);
-			m_Sampler = nullptr;
+			if (sampler)
+			{
+				SDL_ReleaseGPUSampler(device, sampler);
+				sampler = nullptr;
+			}
 		}
 
 		QuadRenderer::Release(device);
@@ -117,7 +128,7 @@ namespace BinaryEngine::Detail {
 	{
 		SDL_GPUTextureSamplerBinding textureBinding{
 			.texture{ batch.Texture },
-			.sampler{ m_Sampler },
+			.sampler{ m_Samplers[static_cast<std::size_t>(batch.Filter)] },
 		};
 		SDL_BindGPUFragmentSamplers(renderPass, 0, &textureBinding, 1);
 
