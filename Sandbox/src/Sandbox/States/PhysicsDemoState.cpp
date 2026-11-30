@@ -257,7 +257,7 @@ namespace Sandbox {
 
 	bool PhysicsDemoState::OnMouseButtonPressed(BinaryEngine::MouseButtonPressedEvent& event)
 	{
-		const BinaryEngine::Vector2f position{ m_Camera.ScreenToWorld(event.GetPosition()) };
+		const BinaryEngine::Vector2f position{ m_Camera.WindowToWorld(event.GetPosition()) };
 
 		if (event.GetButton() == BinaryEngine::Mouse::Left)
 		{
@@ -276,7 +276,7 @@ namespace Sandbox {
 
 	BinaryEngine::Vector2f PhysicsDemoState::GetCursorWorldPosition() const
 	{
-		return m_Camera.ScreenToWorld(BinaryEngine::Input::GetMousePosition());
+		return m_Camera.WindowToWorld(BinaryEngine::Input::GetMousePosition());
 	}
 
 	void PhysicsDemoState::CreateScenery()

@@ -35,10 +35,10 @@ namespace BinaryEngine {
 		Vector2f GetScreenViewSize() const { return CalculateViewSize(m_WindowSize); }
 		Vector2i GetWindowSize() const { return m_WindowSize; }
 		CameraViewport CalculateViewport(Vector2i targetSize) const;
-		Vector2f ScreenToWorld(Vector2f screenPosition) const;
-		Vector2f ScreenToWorld(Vector2f screenPosition, Vector2i windowSize) const;
-		Vector2f WorldToScreen(Vector2f worldPosition) const;
-		Vector2f WorldToScreen(Vector2f worldPosition, Vector2i windowSize) const;
+		Vector2f WindowToWorld(Vector2f windowPosition) const;
+		Vector2f WindowToWorld(Vector2f windowPosition, Vector2i windowSize) const;
+		Vector2f WorldToWindow(Vector2f worldPosition) const;
+		Vector2f WorldToWindow(Vector2f worldPosition, Vector2i windowSize) const;
 
 		const glm::mat4& GetProjectionMatrix() const { return m_ProjectionMatrix; }
 		const glm::mat4& GetViewMatrix() const { return m_ViewMatrix; }

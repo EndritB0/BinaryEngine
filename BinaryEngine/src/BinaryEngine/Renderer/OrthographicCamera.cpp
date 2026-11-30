@@ -209,17 +209,17 @@ namespace BinaryEngine {
 		return viewport;
 	}
 
-	Vector2f OrthographicCamera::ScreenToWorld(Vector2f screenPosition) const
+	Vector2f OrthographicCamera::WindowToWorld(Vector2f windowPosition) const
 	{
-		return ScreenToWorld(screenPosition, m_WindowSize);
+		return WindowToWorld(windowPosition, m_WindowSize);
 	}
 
-	Vector2f OrthographicCamera::WorldToScreen(Vector2f worldPosition) const
+	Vector2f OrthographicCamera::WorldToWindow(Vector2f worldPosition) const
 	{
-		return WorldToScreen(worldPosition, m_WindowSize);
+		return WorldToWindow(worldPosition, m_WindowSize);
 	}
 
-	Vector2f OrthographicCamera::ScreenToWorld(Vector2f screenPosition, Vector2i windowSize) const
+	Vector2f OrthographicCamera::WindowToWorld(Vector2f windowPosition, Vector2i windowSize) const
 	{
 		const CameraViewport viewport{ CalculateViewport(windowSize) };
 
@@ -228,8 +228,8 @@ namespace BinaryEngine {
 			return Vector2f{ m_Position.x, m_Position.y };
 		}
 
-		const float normalisedX{ (screenPosition.x - static_cast<float>(viewport.Position.x)) / static_cast<float>(viewport.Size.x) };
-		const float normalisedY{ (screenPosition.y - static_cast<float>(viewport.Position.y)) / static_cast<float>(viewport.Size.y) };
+		const float normalisedX{ (windowPosition.x - static_cast<float>(viewport.Position.x)) / static_cast<float>(viewport.Size.x) };
+		const float normalisedY{ (windowPosition.y - static_cast<float>(viewport.Position.y)) / static_cast<float>(viewport.Size.y) };
 
 		const glm::vec4 clipPosition{ normalisedX * 2.0f - 1.0f, 1.0f - normalisedY * 2.0f, 0.0f, 1.0f };
 
@@ -242,7 +242,7 @@ namespace BinaryEngine {
 		return Vector2f{ worldPosition.x, worldPosition.y };
 	}
 
-	Vector2f OrthographicCamera::WorldToScreen(Vector2f worldPosition, Vector2i windowSize) const
+	Vector2f OrthographicCamera::WorldToWindow(Vector2f worldPosition, Vector2i windowSize) const
 	{
 		const CameraViewport viewport{ CalculateViewport(windowSize) };
 

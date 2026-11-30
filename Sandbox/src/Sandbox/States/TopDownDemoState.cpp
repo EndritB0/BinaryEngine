@@ -155,7 +155,7 @@ namespace Sandbox {
 	{
 		if (event.GetButton() == BinaryEngine::Mouse::Left)
 		{
-			ShootCuePuck(m_Camera.ScreenToWorld(event.GetPosition()));
+			ShootCuePuck(m_Camera.WindowToWorld(event.GetPosition()));
 			return true;
 		}
 
@@ -292,7 +292,7 @@ namespace Sandbox {
 		}
 
 		const BinaryEngine::Vector2f cuePosition{ cueBody.GetPosition() };
-		const BinaryEngine::Vector2f toCursor{ m_Camera.ScreenToWorld(BinaryEngine::Input::GetMousePosition()) - cuePosition };
+		const BinaryEngine::Vector2f toCursor{ m_Camera.WindowToWorld(BinaryEngine::Input::GetMousePosition()) - cuePosition };
 		const float cursorDistance{ glm::length(toCursor) };
 		if (cursorDistance <= s_AimGuideMinCursorDistance)
 		{
