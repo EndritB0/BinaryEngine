@@ -261,6 +261,20 @@ namespace BinaryEngine {
 		};
 	}
 
+	Vector2f OrthographicCamera::WindowToScreen(Vector2f windowPosition) const
+	{
+		const CameraViewport viewport{ CalculateViewport(m_WindowSize) };
+
+		if (viewport.Size.x <= 0 || viewport.Size.y <= 0)
+		{
+			return Vector2f{ 0.0f, 0.0f };
+		}
+
+		const Vector2f viewportPosition{ viewport.Position };
+		const Vector2f viewportSize{ viewport.Size };
+		return (windowPosition - viewportPosition) * GetScreenViewSize() / viewportSize;
+	}
+
 	void OrthographicCamera::RecalculateViewMatrix()
 	{
 		BuildViewMatrix();

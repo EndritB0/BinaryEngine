@@ -3,17 +3,25 @@
 
 #include <BinaryEngine/Core/Color.h>
 #include <BinaryEngine/Core/Transform.h>
+#include <BinaryEngine/Event/MouseCodes.h>
+#include <BinaryEngine/Input/Input.h>
 #include <BinaryEngine/Renderer/Font.h>
+#include <BinaryEngine/Renderer/NineSliceSpecification.h>
 #include <BinaryEngine/Renderer/Renderer.h>
+#include <BinaryEngine/Renderer/RendererSpecification.h>
 #include <BinaryEngine/Renderer/RenderSpace.h>
 #include <BinaryEngine/Renderer/ShapeSpecification.h>
+#include <BinaryEngine/Renderer/SpriteSpecification.h>
+#include <BinaryEngine/Renderer/TextSpecification.h>
+#include <BinaryEngine/Renderer/Texture2D.h>
+#include <BinaryEngine/Renderer/TextureRegion.h>
 #include <BinaryEngine/Scene/Components.h>
 
 namespace Sandbox {
 
 	namespace {
 
-		constexpr std::string_view s_HudText{ "Binary Engine\nWASD to move, scroll to zoom\nWalk over the red square, under the green circle" };
+		constexpr std::string_view s_HudText{ "Binary Engine\nWASD to move, scroll to zoom\nWalk over the red square, under the green circle\nMouse: hover and click the buttons" };
 		constexpr float s_HudTextSize{ 16.0f };
 		constexpr float s_HudTextLeft{ 8.0f };
 		constexpr float s_HudTextBaseline{ 20.0f };
@@ -32,6 +40,54 @@ namespace Sandbox {
 		constexpr BinaryEngine::Color s_OutlinedShapeColor{ 0xFF, 0xFF, 0xFF, 0xFF };
 		constexpr BinaryEngine::Color s_BelowPlayerColor{ 0xFF, 0x50, 0x50, 0xB0 };
 		constexpr BinaryEngine::Color s_AbovePlayerColor{ 0x50, 0xFF, 0x70, 0xB0 };
+		constexpr std::string_view s_UiAtlasPath{ "./resources/ui/ui_atlas.png" };
+		constexpr BinaryEngine::TextureRegion s_PanelRegion{ { 24, 0 }, { 16, 16 } };
+		constexpr BinaryEngine::NineSliceBorders s_PanelBorders{ 4, 4, 4, 4 };
+		constexpr BinaryEngine::TextureRegion s_IconRegion{ { 0, 0 }, { 16, 16 } };
+		constexpr float s_UiTextSize{ 12.0f };
+		constexpr float s_UiPanelZ{ 20.0f };
+		constexpr float s_UiIconZ{ 21.0f };
+		constexpr float s_UiTextZ{ 22.0f };
+		constexpr BinaryEngine::Color s_UiTextColor{ 0x10, 0x10, 0x30 };
+		constexpr float s_ButtonWidth{ 120.0f };
+		constexpr float s_ButtonHeight{ 28.0f };
+		constexpr float s_ButtonMargin{ 8.0f };
+		constexpr float s_ButtonSpacing{ 6.0f };
+		constexpr float s_ButtonIconCenterX{ 14.0f };
+		constexpr float s_ButtonLabelLeft{ 28.0f };
+		constexpr BinaryEngine::Color s_ButtonIdleTint{ 0xA8, 0xB4, 0xD0 };
+		constexpr BinaryEngine::Color s_ButtonHoverTint{ 0xFF, 0xFF, 0xFF };
+		constexpr BinaryEngine::Color s_ButtonPressedTint{ 0x70, 0x88, 0xC0 };
+		constexpr std::size_t s_FlashAllyButton{ 0 };
+		constexpr std::size_t s_FadePlayerButton{ 1 };
+		constexpr std::array<std::string_view, 2> s_ButtonLabels{ "Flash ally", "Fade player" };
+		constexpr BinaryEngine::Color s_AllyFlashTint{ 0xFF, 0x40, 0x40 };
+		constexpr float s_AllyFlashSeconds{ 0.3f };
+		constexpr std::uint8_t s_OpaqueAlpha{ 0xFF };
+		constexpr std::uint8_t s_FadedAlpha{ 0x80 };
+
+		BinaryEngine::Vector2f GetButtonTopLeft(std::size_t buttonIndex, float screenWidth)
+		{
+			return { screenWidth - s_ButtonMargin - s_ButtonWidth, s_ButtonMargin + static_cast<float>(buttonIndex) * (s_ButtonHeight + s_ButtonSpacing) };
+		}
+
+		bool IsInsideRectangle(BinaryEngine::Vector2f point, BinaryEngine::Vector2f topLeft, BinaryEngine::Vector2f size)
+		{
+			return point.x >= topLeft.x && point.x < topLeft.x + size.x && point.y >= topLeft.y && point.y < topLeft.y + size.y;
+		}
+
+		std::optional<std::size_t> FindButtonAt(BinaryEngine::Vector2f screenPosition, float screenWidth)
+		{
+			for (std::size_t buttonIndex{ 0 }; buttonIndex < s_ButtonLabels.size(); buttonIndex++)
+			{
+				if (IsInsideRectangle(screenPosition, GetButtonTopLeft(buttonIndex, screenWidth), { s_ButtonWidth, s_ButtonHeight }))
+				{
+					return buttonIndex;
+				}
+			}
+
+			return std::nullopt;
+		}
 	}
 
 	ShowcaseDemoState::ShowcaseDemoState(BinaryEngine::StateManager& stateManager, const BinaryEngine::Context& context) :
@@ -53,6 +109,7 @@ namespace Sandbox {
 
 		m_CharacterTextureHandle = m_Context.assetManager.LoadAsset<BinaryEngine::Texture2D>("./resources/character/character_idle.png", m_Context.renderer);
 		m_FontHandle = m_Context.assetManager.LoadAsset<BinaryEngine::Font>("./resources/fonts/OpenSans-Regular.ttf", m_Context.renderer);
+		m_UiAtlasHandle = m_Context.assetManager.LoadAsset<BinaryEngine::Texture2D>(s_UiAtlasPath, m_Context.renderer, BinaryEngine::TextureSpecification{ .Filter{ BinaryEngine::TextureFilter::Nearest } });
 
 		m_IdleClip = BinaryEngine::MakeStripClip({ 0, 0 }, { 16, 16 }, 4, 4, 0.15f, true);
 		m_MovingClip = BinaryEngine::MakeStripClip({ 0, 0 }, { 16, 16 }, 4, 4, 0.06f, true);
@@ -64,10 +121,10 @@ namespace Sandbox {
 		m_PlayerEntity.AddComponent<BinaryEngine::AnimationComponent>(&m_IdleClip);
 		playerTransform.transform.Position = { 200.0f, 200.0f, 1.f };
 
-		BinaryEngine::Entity allyEntity = m_ActiveScene.CreateEntity("Ally");
-		auto& allyTransform = allyEntity.GetComponent<BinaryEngine::TransformComponent>();
-		allyEntity.AddComponent<BinaryEngine::SpriteComponent>(m_CharacterTextureHandle, BinaryEngine::TextureRegion{ { 0, 0 }, { 16, 16 } });
-		allyEntity.AddComponent<BinaryEngine::AnimationComponent>(&m_IdleClip);
+		m_AllyEntity = m_ActiveScene.CreateEntity("Ally");
+		auto& allyTransform = m_AllyEntity.GetComponent<BinaryEngine::TransformComponent>();
+		m_AllyEntity.AddComponent<BinaryEngine::SpriteComponent>(m_CharacterTextureHandle, BinaryEngine::TextureRegion{ { 0, 0 }, { 16, 16 } });
+		m_AllyEntity.AddComponent<BinaryEngine::AnimationComponent>(&m_IdleClip);
 		allyTransform.transform.Position = { 100.f, 100.f, 0.f };
 		allyTransform.transform.Scale = { 2.f, 1.f, 1.f };
 
@@ -99,6 +156,7 @@ namespace Sandbox {
 			const float hudTextTop{ s_HudTextBaseline - font->GetAscent() * textScale };
 			m_HudPanelCenter = { s_HudTextLeft + hudTextBounds.x * 0.5f, hudTextTop + hudTextBounds.y * 0.5f };
 			m_HudPanelSize = { hudTextBounds.x + 2.0f * s_HudPanelPadding, hudTextBounds.y + 2.0f * s_HudPanelPadding };
+			m_UiTextBaselineOffset = (font->GetAscent() + font->GetDescent()) * 0.5f * (s_UiTextSize / font->GetPixelSize());
 		}
 	}
 
@@ -112,6 +170,8 @@ namespace Sandbox {
 		BinaryEngine::EventDispatcher dispatcher(event);
 		dispatcher.Dispatch<BinaryEngine::MouseScrolledEvent>(BIND_FUNCTION(OnMouseScrolled));
 		dispatcher.Dispatch<BinaryEngine::KeyPressedEvent>(BIND_FUNCTION(OnKeyPressed));
+		dispatcher.Dispatch<BinaryEngine::MouseButtonPressedEvent>(BIND_FUNCTION(OnMouseButtonPressed));
+		dispatcher.Dispatch<BinaryEngine::MouseButtonReleasedEvent>(BIND_FUNCTION(OnMouseButtonReleased));
 	}
 
 	void ShowcaseDemoState::OnUpdate(BinaryEngine::TimeStep dt)
@@ -154,6 +214,18 @@ namespace Sandbox {
 		}
 
 		m_ShapeAngleDegrees = std::fmod(m_ShapeAngleDegrees + s_ShapeSpinDegreesPerSecond * dt.GetSeconds(), 360.0f);
+
+		m_HoveredButtonIndex = FindButtonAt(m_Camera.WindowToScreen(BinaryEngine::Input::GetMousePosition()), m_Camera.GetScreenViewSize().x);
+
+		if (m_AllyFlashSecondsLeft > 0.0f)
+		{
+			m_AllyFlashSecondsLeft -= dt.GetSeconds();
+			if (m_AllyFlashSecondsLeft <= 0.0f)
+			{
+				m_AllyEntity.GetComponent<BinaryEngine::SpriteComponent>().Specification.Tint = BinaryEngine::Color::White;
+			}
+		}
+
 		m_ActiveScene.OnUpdate(dt, m_Context.clock.GetInterpolationAlpha());
 	}
 
@@ -162,6 +234,7 @@ namespace Sandbox {
 		m_Context.renderer.BeginScene(m_Camera);
 		m_ActiveScene.OnRender(m_Context.renderer, m_Context.assetManager);
 		DrawShapes();
+		DrawButtons();
 		m_Context.renderer.EndScene();
 	}
 
@@ -196,6 +269,33 @@ namespace Sandbox {
 		renderer.DrawRectangle(hudPanel, { .Color{ s_HudBorderColor }, .OutlineThickness{ 1.0f }, .Space{ BinaryEngine::RenderSpace::Screen } });
 	}
 
+	void ShowcaseDemoState::DrawButtons()
+	{
+		const std::shared_ptr<BinaryEngine::Texture2D> atlas{ m_Context.assetManager.GetAsset<BinaryEngine::Texture2D>(m_UiAtlasHandle) };
+		const std::shared_ptr<BinaryEngine::Texture2D> characterTexture{ m_Context.assetManager.GetAsset<BinaryEngine::Texture2D>(m_CharacterTextureHandle) };
+		const std::shared_ptr<BinaryEngine::Font> font{ m_Context.assetManager.GetAsset<BinaryEngine::Font>(m_FontHandle) };
+		if (!atlas || !characterTexture || !font)
+		{
+			return;
+		}
+
+		BinaryEngine::Renderer& renderer{ m_Context.renderer };
+		const BinaryEngine::Vector3f noRotation{ 0.0f, 0.0f, 0.0f };
+		const BinaryEngine::Vector3f unitScale{ 1.0f, 1.0f, 1.0f };
+		const BinaryEngine::TextSpecification labelSpecification{ .Size{ s_UiTextSize }, .FillColor{ s_UiTextColor }, .Space{ BinaryEngine::RenderSpace::Screen } };
+		const float screenWidth{ m_Camera.GetScreenViewSize().x };
+
+		for (std::size_t buttonIndex{ 0 }; buttonIndex < s_ButtonLabels.size(); buttonIndex++)
+		{
+			const BinaryEngine::Vector2f topLeft{ GetButtonTopLeft(buttonIndex, screenWidth) };
+			const float centerY{ topLeft.y + s_ButtonHeight * 0.5f };
+
+			renderer.DrawNineSlice(*atlas, { { topLeft.x + s_ButtonWidth * 0.5f, centerY, s_UiPanelZ }, noRotation, unitScale }, s_PanelRegion, { .Size{ s_ButtonWidth, s_ButtonHeight }, .Borders{ s_PanelBorders } }, { .Tint{ GetButtonTint(buttonIndex) }, .Space{ BinaryEngine::RenderSpace::Screen } });
+			renderer.DrawSprite(*characterTexture, { { topLeft.x + s_ButtonIconCenterX, centerY, s_UiIconZ }, noRotation, unitScale }, s_IconRegion, { .Space{ BinaryEngine::RenderSpace::Screen } });
+			renderer.DrawText(*font, s_ButtonLabels[buttonIndex], { { topLeft.x + s_ButtonLabelLeft, centerY + m_UiTextBaselineOffset, s_UiTextZ }, noRotation, unitScale }, labelSpecification);
+		}
+	}
+
 	bool ShowcaseDemoState::OnMouseScrolled(BinaryEngine::MouseScrolledEvent& event)
 	{
 		const float zoomStep{ event.GetOffsetY() > 0.0f ? 1.1f : (1.0f / 1.1f) };
@@ -215,6 +315,66 @@ namespace Sandbox {
 
 			default: return false;
 		}
+	}
+
+	bool ShowcaseDemoState::OnMouseButtonPressed(BinaryEngine::MouseButtonPressedEvent& event)
+	{
+		if (event.GetButton() != BinaryEngine::Mouse::Left)
+		{
+			return false;
+		}
+
+		const std::optional<std::size_t> buttonIndex{ FindButtonAt(m_Camera.WindowToScreen(event.GetPosition()), m_Camera.GetScreenViewSize().x) };
+		if (!buttonIndex.has_value())
+		{
+			return false;
+		}
+
+		m_PressedButtonIndex = buttonIndex;
+		PressButton(*buttonIndex);
+		return true;
+	}
+
+	bool ShowcaseDemoState::OnMouseButtonReleased(BinaryEngine::MouseButtonReleasedEvent& event)
+	{
+		if (event.GetButton() == BinaryEngine::Mouse::Left)
+		{
+			m_PressedButtonIndex.reset();
+		}
+
+		return false;
+	}
+
+	void ShowcaseDemoState::PressButton(std::size_t buttonIndex)
+	{
+		switch (buttonIndex)
+		{
+			case s_FlashAllyButton:
+			{
+				m_AllyEntity.GetComponent<BinaryEngine::SpriteComponent>().Specification.Tint = s_AllyFlashTint;
+				m_AllyFlashSecondsLeft = s_AllyFlashSeconds;
+				return;
+			}
+
+			case s_FadePlayerButton:
+			{
+				std::uint8_t& playerAlpha{ m_PlayerEntity.GetComponent<BinaryEngine::SpriteComponent>().Specification.Tint.alpha };
+				playerAlpha = playerAlpha == s_OpaqueAlpha ? s_FadedAlpha : s_OpaqueAlpha;
+				return;
+			}
+
+			default: return;
+		}
+	}
+
+	BinaryEngine::Color ShowcaseDemoState::GetButtonTint(std::size_t buttonIndex) const
+	{
+		if (m_HoveredButtonIndex != buttonIndex)
+		{
+			return s_ButtonIdleTint;
+		}
+
+		return m_PressedButtonIndex == buttonIndex ? s_ButtonPressedTint : s_ButtonHoverTint;
 	}
 
 }

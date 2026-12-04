@@ -7,6 +7,7 @@
 #include "BinaryEngine/Physics/CharacterControllerTypes.h"
 #include "BinaryEngine/Physics/PhysicsTypes.h"
 #include "BinaryEngine/Renderer/AnimationClip.h"
+#include "BinaryEngine/Renderer/SpriteSpecification.h"
 #include "BinaryEngine/Renderer/TextSpecification.h"
 #include "BinaryEngine/Renderer/TextureRegion.h"
 
@@ -34,6 +35,7 @@ namespace BinaryEngine {
 		AssetHandle TextureHandle{};
 		TextureRegion Region{};
 		bool UseRegion{ false };
+		SpriteSpecification Specification{};
 
 		SpriteComponent() = default;
 		SpriteComponent(const SpriteComponent&) = default;

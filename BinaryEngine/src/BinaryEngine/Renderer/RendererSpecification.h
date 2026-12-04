@@ -32,7 +32,6 @@ namespace BinaryEngine {
 		BinaryEngine::PresentMode PresentMode{ PresentMode::VSync };
 		BinaryEngine::TextureFilter TextureFilter{ TextureFilter::Nearest };
 		BinaryEngine::ValidationMode ValidationMode{ ValidationMode::Disabled };
-		std::uint8_t DefaultAlpha{ 255 };
 		std::uint32_t InitialQuadCapacity{ 10000 };
 		std::uint32_t MaxQuadCapacity{ 1000000 };
 		bool CullSprites{ true };

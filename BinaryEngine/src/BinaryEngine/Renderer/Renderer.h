@@ -6,8 +6,10 @@
 
 #include "BinaryEngine/Core/Color.h"
 #include "BinaryEngine/Core/Math.h"
+#include "BinaryEngine/Renderer/NineSliceSpecification.h"
 #include "BinaryEngine/Renderer/RendererSpecification.h"
 #include "BinaryEngine/Renderer/ShapeSpecification.h"
+#include "BinaryEngine/Renderer/SpriteSpecification.h"
 #include "BinaryEngine/Renderer/TextSpecification.h"
 
 struct SDL_GPUDevice;
@@ -48,16 +50,15 @@ namespace BinaryEngine {
 		bool HasCustomViewport() const;
 		void SetPresentMode(PresentMode mode);
 		PresentMode GetPresentMode() const;
-		void SetDefaultAlpha(std::uint8_t alpha);
-		std::uint8_t GetDefaultAlpha() const;
 		const Statistics& GetStatistics() const;
 		void Clear();
 		void Present();
 		void SetClearColor(const Color& color);
 		void BeginScene(OrthographicCamera& camera);
 		void EndScene();
-		void DrawSprite(const Texture2D& texture, const Transform& transform);
-		void DrawSprite(const Texture2D& texture, const Transform& transform, const TextureRegion& region);
+		void DrawSprite(const Texture2D& texture, const Transform& transform, const SpriteSpecification& specification = SpriteSpecification());
+		void DrawSprite(const Texture2D& texture, const Transform& transform, const TextureRegion& region, const SpriteSpecification& specification = SpriteSpecification());
+		void DrawNineSlice(const Texture2D& texture, const Transform& transform, const TextureRegion& region, const NineSliceSpecification& nineSliceSpecification, const SpriteSpecification& specification = SpriteSpecification());
 		void DrawText(const Font& font, std::string_view text, const Transform& transform, const TextSpecification& specification = TextSpecification());
 		Vector2f MeasureText(const Font& font, std::string_view text, const TextSpecification& specification) const;
 		void DrawRectangle(const Transform& transform, const ShapeSpecification& specification = ShapeSpecification());

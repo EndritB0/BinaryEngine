@@ -40,6 +40,13 @@ namespace {
 		BinaryEngine::Vector2f Translation{ 0.0f, 0.0f };
 	};
 
+	struct NineSliceSpan {
+		float Start{ 0.0f };
+		float Length{ 0.0f };
+		float TexelStart{ 0.0f };
+		float TexelLength{ 0.0f };
+	};
+
 	const char* RenderAPIToDriverName(BinaryEngine::RenderAPI api)
 	{
 		switch (api)
@@ -147,6 +154,37 @@ namespace {
 
 		return std::max(viewSize.x / static_cast<float>(pixelSize.x), viewSize.y / static_cast<float>(pixelSize.y));
 	}
+
+	bool IsDrawableNineSlice(const BinaryEngine::Transform& transform, const BinaryEngine::TextureRegion& region, const BinaryEngine::NineSliceSpecification& specification)
+	{
+		const BinaryEngine::NineSliceBorders& borders{ specification.Borders };
+		return region.Size.x > 0 && region.Size.y > 0
+			&& std::isfinite(specification.Size.x) && std::isfinite(specification.Size.y)
+			&& specification.Size.x > 0.0f && specification.Size.y > 0.0f
+			&& transform.Scale.x != 0.0f && transform.Scale.y != 0.0f
+			&& borders.Left >= 0 && borders.Right >= 0 && borders.Top >= 0 && borders.Bottom >= 0
+			&& std::int64_t{ borders.Left } + borders.Right <= region.Size.x
+			&& std::int64_t{ borders.Top } + borders.Bottom <= region.Size.y;
+	}
+
+	std::array<NineSliceSpan, 3> LayoutNineSliceAxis(float drawnLength, std::int32_t startBorder, std::int32_t endBorder, std::int32_t regionLength)
+	{
+		const float startTexels{ static_cast<float>(startBorder) };
+		const float endTexels{ static_cast<float>(endBorder) };
+		const float middleTexels{ static_cast<float>(regionLength - startBorder - endBorder) };
+		const float cornerTexels{ startTexels + endTexels };
+
+		const bool cornersShrink{ drawnLength < cornerTexels };
+		const float startLength{ cornersShrink ? drawnLength * startTexels / cornerTexels : startTexels };
+		const float endLength{ cornersShrink ? drawnLength - startLength : endTexels };
+		const float middleLength{ cornersShrink ? 0.0f : drawnLength - cornerTexels };
+
+		return { {
+			{ 0.0f, startLength, 0.0f, startTexels },
+			{ startLength, middleLength, startTexels, middleTexels },
+			{ startLength + middleLength, endLength, startTexels + middleTexels, endTexels },
+		} };
+	}
 }
 
 namespace BinaryEngine {
@@ -180,7 +218,8 @@ namespace BinaryEngine {
 		Color m_ClearColor{ Color::Black };
 		RendererSpecification m_Specification;
 
-		void SubmitSprite(const Texture2D& texture, const Transform& transform, Vector2f quadSize, Vector2f uvMin, Vector2f uvMax);
+		void SubmitSprite(const Texture2D& texture, const Transform& transform, Vector2f quadSize, Vector2f uvMin, Vector2f uvMax, const SpriteSpecification& specification);
+		void SubmitNineSlice(const Texture2D& texture, const Transform& transform, const TextureRegion& region, const NineSliceSpecification& nineSliceSpecification, const SpriteSpecification& specification);
 		void SubmitShape(Detail::ShapeType shapeType, const Transform& transform, const ShapeSpecification& specification);
 		void AddShape(Detail::ShapeType shapeType, Vector2f center, Vector2f edgeX, Vector2f edgeY, Vector2f halfSize, Color color, float outlineThickness, float sortZ, RenderSpace space);
 		void ResetFrame();
@@ -287,11 +326,6 @@ namespace BinaryEngine {
 		return m_Data->m_Specification.PresentMode;
 	}
 
-	std::uint8_t Renderer::GetDefaultAlpha() const
-	{
-		return m_Data->m_Specification.DefaultAlpha;
-	}
-
 	const Renderer::Statistics& Renderer::GetStatistics() const
 	{
 		return m_Data->m_Statistics;
@@ -330,12 +364,6 @@ namespace BinaryEngine {
 
 		m_Data->m_Specification.PresentMode = mode;
 		CORE_TRACE("[Renderer] Present mode set to '{}'", PresentModeToString(mode));
-	}
-
-	void Renderer::SetDefaultAlpha(std::uint8_t alpha)
-	{
-		m_Data->m_Specification.DefaultAlpha = alpha;
-		CORE_TRACE("[Renderer] Default Alpha set to {}", alpha);
 	}
 
 	void Renderer::Clear()
@@ -430,13 +458,13 @@ namespace BinaryEngine {
 		m_Data->m_Statistics.drawCalls = static_cast<std::uint32_t>(scene.WorldBatchCount + scene.ScreenBatchCount);
 	}
 
-	void Renderer::DrawSprite(const Texture2D& texture, const Transform& transform)
+	void Renderer::DrawSprite(const Texture2D& texture, const Transform& transform, const SpriteSpecification& specification)
 	{
 		Vector2f textureSize{ texture.GetSize() };
-		m_Data->SubmitSprite(texture, transform, textureSize, { 0.0f, 0.0f }, { 1.0f, 1.0f });
+		m_Data->SubmitSprite(texture, transform, textureSize, { 0.0f, 0.0f }, { 1.0f, 1.0f }, specification);
 	}
 
-	void Renderer::DrawSprite(const Texture2D& texture, const Transform& transform, const TextureRegion& region)
+	void Renderer::DrawSprite(const Texture2D& texture, const Transform& transform, const TextureRegion& region, const SpriteSpecification& specification)
 	{
 		if (region.Size.x <= 0 || region.Size.y <= 0)
 		{
@@ -455,7 +483,12 @@ namespace BinaryEngine {
 		Vector2f uvMin{ regionPosition.x / textureSize.x, regionPosition.y / textureSize.y };
 		Vector2f uvMax{ (regionPosition.x + regionSize.x) / textureSize.x, (regionPosition.y + regionSize.y) / textureSize.y };
 
-		m_Data->SubmitSprite(texture, transform, regionSize, uvMin, uvMax);
+		m_Data->SubmitSprite(texture, transform, regionSize, uvMin, uvMax, specification);
+	}
+
+	void Renderer::DrawNineSlice(const Texture2D& texture, const Transform& transform, const TextureRegion& region, const NineSliceSpecification& nineSliceSpecification, const SpriteSpecification& specification)
+	{
+		m_Data->SubmitNineSlice(texture, transform, region, nineSliceSpecification, specification);
 	}
 
 	void Renderer::DrawText(const Font& font, std::string_view text, const Transform& transform, const TextSpecification& specification)
@@ -551,7 +584,7 @@ namespace BinaryEngine {
 		m_Data->AddShape(Detail::ShapeType::Rectangle, (start + end) * 0.5f, lineVector, edgeY, halfSize, specification.Color, 0.0f, specification.SortZ, specification.Space);
 	}
 
-	void Renderer::RendererData::SubmitSprite(const Texture2D& texture, const Transform& transform, Vector2f quadSize, Vector2f uvMin, Vector2f uvMax)
+	void Renderer::RendererData::SubmitSprite(const Texture2D& texture, const Transform& transform, Vector2f quadSize, Vector2f uvMin, Vector2f uvMax, const SpriteSpecification& specification)
 	{
 		if (!m_Queue.IsSceneOpen())
 		{
@@ -564,7 +597,7 @@ namespace BinaryEngine {
 			return;
 		}
 
-		if (m_Specification.CullSprites && m_CullBounds.valid && IsSpriteCulled(transform, quadSize))
+		if (specification.Space == RenderSpace::World && m_Specification.CullSprites && m_CullBounds.valid && IsSpriteCulled(transform, quadSize))
 		{
 			m_Statistics.culledSprites++;
 			return;
@@ -576,12 +609,68 @@ namespace BinaryEngine {
 		}
 
 		const AffineTransform2D basis{ ToAffineTransform2D(transform) };
+		const Vector2f axisY{ specification.Space == RenderSpace::Screen ? -basis.AxisY : basis.AxisY };
 
 		const Vector2f edgeX{ basis.AxisX * quadSize.x };
-		const Vector2f edgeY{ basis.AxisY * quadSize.y };
+		const Vector2f edgeY{ axisY * quadSize.y };
 
-		const std::uint32_t commandIndex{ m_SpriteRenderer.AddCommand(basis.Translation - (edgeX + edgeY) * 0.5f, edgeX, edgeY, { uvMin.x, uvMax.y }, { uvMax.x, uvMin.y }, Color{ 0xFF, 0xFF, 0xFF, m_Specification.DefaultAlpha }) };
-		m_Queue.AddEntry(m_SpriteRenderer.GetRenderState(), nativeTexture, ResolveTextureFilter(texture), commandIndex, transform.Position.z, Detail::BatchRendererType::Sprite, RenderSpace::World);
+		const std::uint32_t commandIndex{ m_SpriteRenderer.AddCommand(basis.Translation - (edgeX + edgeY) * 0.5f, edgeX, edgeY, { uvMin.x, uvMax.y }, { uvMax.x, uvMin.y }, specification.Tint) };
+		m_Queue.AddEntry(m_SpriteRenderer.GetRenderState(), nativeTexture, ResolveTextureFilter(texture), commandIndex, transform.Position.z, Detail::BatchRendererType::Sprite, specification.Space);
+	}
+
+	void Renderer::RendererData::SubmitNineSlice(const Texture2D& texture, const Transform& transform, const TextureRegion& region, const NineSliceSpecification& nineSliceSpecification, const SpriteSpecification& specification)
+	{
+		if (!m_Queue.IsSceneOpen())
+		{
+			return;
+		}
+
+		SDL_GPUTexture* nativeTexture{ texture.GetNativeTexture() };
+		const Vector2f textureSize{ texture.GetSize() };
+		if (!nativeTexture || textureSize.x <= 0.0f || textureSize.y <= 0.0f || !IsDrawableNineSlice(transform, region, nineSliceSpecification))
+		{
+			return;
+		}
+
+		const Vector2f size{ nineSliceSpecification.Size };
+		if (specification.Space == RenderSpace::World && m_Specification.CullSprites && m_CullBounds.valid && IsSpriteCulled(transform, size))
+		{
+			m_Statistics.culledSprites++;
+			return;
+		}
+
+		const NineSliceBorders& borders{ nineSliceSpecification.Borders };
+		const std::array<NineSliceSpan, 3> columns{ LayoutNineSliceAxis(size.x, borders.Left, borders.Right, region.Size.x) };
+		const std::array<NineSliceSpan, 3> rows{ LayoutNineSliceAxis(size.y, borders.Top, borders.Bottom, region.Size.y) };
+
+		const AffineTransform2D basis{ ToAffineTransform2D(transform) };
+		const Vector2f axisY{ specification.Space == RenderSpace::Screen ? -basis.AxisY : basis.AxisY };
+		const Vector2f regionPosition{ region.Position };
+		const TextureFilter filter{ ResolveTextureFilter(texture) };
+
+		for (const NineSliceSpan& row : rows)
+		{
+			for (const NineSliceSpan& column : columns)
+			{
+				if (row.Length <= 0.0f || column.Length <= 0.0f)
+				{
+					continue;
+				}
+
+				if (!m_Queue.HasRoomForEntry())
+				{
+					return;
+				}
+
+				const float left{ column.Start - size.x * 0.5f };
+				const float bottom{ size.y * 0.5f - row.Start - row.Length };
+				const Vector2f uvStart{ (regionPosition.x + column.TexelStart) / textureSize.x, (regionPosition.y + row.TexelStart + row.TexelLength) / textureSize.y };
+				const Vector2f uvEnd{ (regionPosition.x + column.TexelStart + column.TexelLength) / textureSize.x, (regionPosition.y + row.TexelStart) / textureSize.y };
+
+				const std::uint32_t commandIndex{ m_SpriteRenderer.AddCommand(basis.Translation + basis.AxisX * left + axisY * bottom, basis.AxisX * column.Length, axisY * row.Length, uvStart, uvEnd, specification.Tint) };
+				m_Queue.AddEntry(m_SpriteRenderer.GetRenderState(), nativeTexture, filter, commandIndex, transform.Position.z, Detail::BatchRendererType::Sprite, specification.Space);
+			}
+		}
 	}
 
 	void Renderer::RendererData::SubmitShape(Detail::ShapeType shapeType, const Transform& transform, const ShapeSpecification& specification)

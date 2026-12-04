@@ -118,11 +118,11 @@ namespace BinaryEngine {
 
 			if (sprite.UseRegion)
 			{
-				renderer.DrawSprite(*textureAsset, transform.transform, sprite.Region);
+				renderer.DrawSprite(*textureAsset, transform.transform, sprite.Region, sprite.Specification);
 			}
 			else
 			{
-				renderer.DrawSprite(*textureAsset, transform.transform);
+				renderer.DrawSprite(*textureAsset, transform.transform, sprite.Specification);
 			}
 		});
 

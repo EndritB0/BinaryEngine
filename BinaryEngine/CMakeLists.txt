@@ -32,6 +32,8 @@ set(BINARYENGINE_SOURCES
     "src/BinaryEngine/Renderer/RendererSpecification.h"
     "src/BinaryEngine/Renderer/RenderSpace.h"
     "src/BinaryEngine/Renderer/ShapeSpecification.h"
+    "src/BinaryEngine/Renderer/SpriteSpecification.h"
+    "src/BinaryEngine/Renderer/NineSliceSpecification.h"
     "src/BinaryEngine/Renderer/Texture2D.cpp"
     "src/BinaryEngine/Renderer/Texture2D.h"
     "src/BinaryEngine/Renderer/TextureRegion.h"

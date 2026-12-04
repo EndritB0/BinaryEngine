@@ -1,6 +1,10 @@
 #pragma once
 
+#include <cstddef>
+#include <optional>
+
 #include <BinaryEngine/Asset/AssetTypes.h>
+#include <BinaryEngine/Core/Color.h>
 #include <BinaryEngine/Core/Math.h>
 #include <BinaryEngine/Event/EventTypes.h>
 #include <BinaryEngine/Renderer/AnimationClip.h>
@@ -26,18 +30,29 @@ namespace Sandbox {
 	private:
 		bool OnMouseScrolled(BinaryEngine::MouseScrolledEvent& event);
 		bool OnKeyPressed(BinaryEngine::KeyPressedEvent& event);
+		bool OnMouseButtonPressed(BinaryEngine::MouseButtonPressedEvent& event);
+		bool OnMouseButtonReleased(BinaryEngine::MouseButtonReleasedEvent& event);
+		void PressButton(std::size_t buttonIndex);
+		BinaryEngine::Color GetButtonTint(std::size_t buttonIndex) const;
 		void DrawShapes();
+		void DrawButtons();
 
 	private:
 		BinaryEngine::OrthographicCamera m_Camera{ m_Context.window.GetResolution(), m_Context.camera };
 		BinaryEngine::AssetHandle m_CharacterTextureHandle;
 		BinaryEngine::AssetHandle m_FontHandle;
+		BinaryEngine::AssetHandle m_UiAtlasHandle;
 		BinaryEngine::Scene m_ActiveScene;
 		BinaryEngine::Entity m_PlayerEntity;
+		BinaryEngine::Entity m_AllyEntity;
 		BinaryEngine::Entity m_NameTagEntity;
 		float m_ShapeAngleDegrees{ 0.0f };
 		BinaryEngine::Vector2f m_HudPanelCenter{ 0.0f, 0.0f };
 		BinaryEngine::Vector2f m_HudPanelSize{ 0.0f, 0.0f };
+		float m_UiTextBaselineOffset{ 0.0f };
+		std::optional<std::size_t> m_HoveredButtonIndex;
+		std::optional<std::size_t> m_PressedButtonIndex;
+		float m_AllyFlashSecondsLeft{ 0.0f };
 
 		BinaryEngine::AnimationClip m_IdleClip;
 		BinaryEngine::AnimationClip m_MovingClip;
