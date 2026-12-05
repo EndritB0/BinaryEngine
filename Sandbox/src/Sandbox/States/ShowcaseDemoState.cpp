@@ -65,6 +65,26 @@ namespace Sandbox {
 		constexpr float s_AllyFlashSeconds{ 0.3f };
 		constexpr std::uint8_t s_OpaqueAlpha{ 0xFF };
 		constexpr std::uint8_t s_FadedAlpha{ 0x80 };
+		constexpr BinaryEngine::TextureRegion s_FrameRegion{ { 0, 0 }, { 24, 24 } };
+		constexpr BinaryEngine::NineSliceBorders s_FrameBorders{ 8, 8, 8, 8 };
+		constexpr BinaryEngine::Vector2f s_FrameSize{ 102.0f, 46.0f };
+		constexpr float s_FrameCenterX{ -40.0f };
+		constexpr float s_FrameZ{ 2.0f };
+		constexpr float s_FrameLabelZ{ 2.5f };
+
+		struct FrameExample {
+			float CenterY{};
+			BinaryEngine::NineSliceFillMode Fill{ BinaryEngine::NineSliceFillMode::Stretch };
+			std::string_view Label;
+		};
+
+		constexpr std::array<FrameExample, 3> s_FrameExamples{
+			{
+				{ 252.0f, BinaryEngine::NineSliceFillMode::Stretch, "Stretch" },
+				{ 200.0f, BinaryEngine::NineSliceFillMode::Tile, "Tile" },
+				{ 148.0f, BinaryEngine::NineSliceFillMode::TileFit, "TileFit" },
+			}
+		};
 
 		BinaryEngine::Vector2f GetButtonTopLeft(std::size_t buttonIndex, float screenWidth)
 		{
@@ -157,6 +177,21 @@ namespace Sandbox {
 			m_HudPanelCenter = { s_HudTextLeft + hudTextBounds.x * 0.5f, hudTextTop + hudTextBounds.y * 0.5f };
 			m_HudPanelSize = { hudTextBounds.x + 2.0f * s_HudPanelPadding, hudTextBounds.y + 2.0f * s_HudPanelPadding };
 			m_UiTextBaselineOffset = (font->GetAscent() + font->GetDescent()) * 0.5f * (s_UiTextSize / font->GetPixelSize());
+		}
+
+		const BinaryEngine::TextSpecification frameLabelSpecification{
+			.Size{ s_UiTextSize },
+			.Space{ BinaryEngine::RenderSpace::World },
+			.Alignment{ BinaryEngine::TextAlignment::Center }
+		};
+		for (const FrameExample& example : s_FrameExamples)
+		{
+			BinaryEngine::Entity frameEntity = m_ActiveScene.CreateEntity(std::string{ example.Label } + " Frame");
+			frameEntity.GetComponent<BinaryEngine::TransformComponent>().transform.Position = { s_FrameCenterX, example.CenterY, s_FrameZ };
+			frameEntity.AddComponent<BinaryEngine::NineSliceComponent>(m_UiAtlasHandle, s_FrameRegion, BinaryEngine::NineSliceSpecification{ .Size{ s_FrameSize }, .Borders{ s_FrameBorders }, .HorizontalFill{ example.Fill }, .VerticalFill{ example.Fill } });
+			BinaryEngine::Entity labelEntity = m_ActiveScene.CreateEntity(std::string(example.Label) + " Label");
+			labelEntity.GetComponent<BinaryEngine::TransformComponent>().transform.Position = { s_FrameCenterX, example.CenterY - m_UiTextBaselineOffset, s_FrameLabelZ };
+			labelEntity.AddComponent<BinaryEngine::TextComponent>(m_FontHandle, std::string{ example.Label }, frameLabelSpecification);
 		}
 	}
 

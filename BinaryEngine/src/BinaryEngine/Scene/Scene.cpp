@@ -101,7 +101,25 @@ namespace BinaryEngine {
 
 	void Scene::OnRender(Renderer& renderer, AssetManager& assetManager)
 	{
-		auto spriteView = GetAllEntitiesWith<TransformComponent, SpriteComponent>();
+		auto nineSliceView{ GetAllEntitiesWith<TransformComponent, NineSliceComponent>() };
+
+		nineSliceView.each([&](auto& transform, auto& nineSlice) {
+			if (!nineSlice.TextureHandle.IsValid())
+			{
+				return;
+			}
+
+			auto textureAsset{ assetManager.GetAsset<Texture2D>(nineSlice.TextureHandle) };
+
+			if (!textureAsset)
+			{
+				return;
+			}
+
+			renderer.DrawNineSlice(*textureAsset, transform.transform, nineSlice.Region, nineSlice.Specification, nineSlice.Sprite);
+		});
+
+		auto spriteView{ GetAllEntitiesWith<TransformComponent, SpriteComponent>() };
 
 		spriteView.each([&](auto& transform, auto& sprite) {
 			if (!sprite.TextureHandle.IsValid())
@@ -126,7 +144,7 @@ namespace BinaryEngine {
 			}
 		});
 
-		auto textView = GetAllEntitiesWith<TransformComponent, TextComponent>();
+		auto textView{ GetAllEntitiesWith<TransformComponent, TextComponent>() };
 
 		textView.each([&](auto& transform, auto& text) {
 			if (!text.FontHandle.IsValid())

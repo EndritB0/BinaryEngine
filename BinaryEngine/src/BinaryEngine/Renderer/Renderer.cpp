@@ -26,6 +26,8 @@ namespace {
 		{ -1.0f, 1.0f, 0.0f, 1.0f },
 	};
 
+	constexpr std::size_t s_MaxNineSliceCopies{ 256 };
+
 	struct CullBounds {
 		float minX{ 0.0f };
 		float minY{ 0.0f };
@@ -167,7 +169,41 @@ namespace {
 			&& std::int64_t{ borders.Top } + borders.Bottom <= region.Size.y;
 	}
 
-	std::array<NineSliceSpan, 3> LayoutNineSliceAxis(float drawnLength, std::int32_t startBorder, std::int32_t endBorder, std::int32_t regionLength)
+	bool AppendNineSliceMiddle(std::vector<NineSliceSpan>& spans, const NineSliceSpan& middle, BinaryEngine::NineSliceFillMode fillMode)
+	{
+		if (fillMode == BinaryEngine::NineSliceFillMode::Stretch || middle.TexelLength <= 0.0f || middle.Length <= 0.0f)
+		{
+			spans.push_back(middle);
+			return false;
+		}
+
+		const float exactCopies{ middle.Length / middle.TexelLength };
+		const float neededCopies{ fillMode == BinaryEngine::NineSliceFillMode::Tile ? std::ceil(exactCopies) : std::max(1.0f, std::round(exactCopies)) };
+		const bool tooManyCopies{ neededCopies > static_cast<float>(s_MaxNineSliceCopies) };
+
+		if (fillMode == BinaryEngine::NineSliceFillMode::Tile && !tooManyCopies)
+		{
+			const std::size_t copyCount{ static_cast<std::size_t>(neededCopies) };
+			for (std::size_t copyIndex{ 0 }; copyIndex < copyCount; copyIndex++)
+			{
+				const float copyOffset{ middle.TexelLength * static_cast<float>(copyIndex) };
+				const float copyLength{ std::min(middle.TexelLength, middle.Length - copyOffset) };
+				spans.emplace_back(middle.Start + copyOffset, copyLength, middle.TexelStart, copyLength);
+			}
+			return false;
+		}
+
+		const std::size_t copyCount{ tooManyCopies ? s_MaxNineSliceCopies : static_cast<std::size_t>(neededCopies) };
+		const float copyLength{ middle.Length / static_cast<float>(copyCount) };
+		for (std::size_t copyIndex{ 0 }; copyIndex < copyCount; copyIndex++)
+		{
+			spans.emplace_back(middle.Start + copyLength * static_cast<float>(copyIndex), copyLength, middle.TexelStart, middle.TexelLength);
+		}
+
+		return tooManyCopies;
+	}
+
+	bool LayoutNineSliceAxis(std::vector<NineSliceSpan>& spans, float drawnLength, std::int32_t startBorder, std::int32_t endBorder, std::int32_t regionLength, BinaryEngine::NineSliceFillMode fillMode)
 	{
 		const float startTexels{ static_cast<float>(startBorder) };
 		const float endTexels{ static_cast<float>(endBorder) };
@@ -179,12 +215,13 @@ namespace {
 		const float endLength{ cornersShrink ? drawnLength - startLength : endTexels };
 		const float middleLength{ cornersShrink ? 0.0f : drawnLength - cornerTexels };
 
-		return { {
-			{ 0.0f, startLength, 0.0f, startTexels },
-			{ startLength, middleLength, startTexels, middleTexels },
-			{ startLength + middleLength, endLength, startTexels + middleTexels, endTexels },
-		} };
+		spans.clear();
+		spans.emplace_back(0.0f, startLength, 0.0f, startTexels);
+		const bool tooManyCopies{ AppendNineSliceMiddle(spans, { startLength, middleLength, startTexels, middleTexels }, fillMode) };
+		spans.emplace_back(startLength + middleLength, endLength, startTexels + middleTexels, endTexels);
+		return tooManyCopies;
 	}
+
 }
 
 namespace BinaryEngine {
@@ -200,6 +237,9 @@ namespace BinaryEngine {
 		std::array<Detail::BatchRenderer*, Detail::s_BatchRendererCount> m_Renderers{ &m_SpriteRenderer, &m_ShapeRenderer };
 
 		TextLayoutResult m_TextLayout;
+		std::vector<NineSliceSpan> m_NineSliceColumns;
+		std::vector<NineSliceSpan> m_NineSliceRows;
+		bool m_NineSliceCopyLimitWarned{ false };
 
 		CullBounds m_CullBounds;
 		float m_WorldShapeMargin{ 0.0f };
@@ -640,17 +680,23 @@ namespace BinaryEngine {
 		}
 
 		const NineSliceBorders& borders{ nineSliceSpecification.Borders };
-		const std::array<NineSliceSpan, 3> columns{ LayoutNineSliceAxis(size.x, borders.Left, borders.Right, region.Size.x) };
-		const std::array<NineSliceSpan, 3> rows{ LayoutNineSliceAxis(size.y, borders.Top, borders.Bottom, region.Size.y) };
+		const bool columnsLimitied{ LayoutNineSliceAxis(m_NineSliceColumns, size.x, borders.Left, borders.Right, region.Size.x, nineSliceSpecification.HorizontalFill) };
+		const bool rowsLimited{ LayoutNineSliceAxis(m_NineSliceRows, size.y, borders.Top, borders.Bottom, region.Size.y, nineSliceSpecification.VerticalFill) };
+
+		if ((columnsLimitied || rowsLimited) && !m_NineSliceCopyLimitWarned)
+		{
+			m_NineSliceCopyLimitWarned = true;
+			CORE_WARN("[Renderer] A 9-slice needed more than {} copies on one axis, so it's drawn with {} stretched copies instead. Further cases aren't logged.", s_MaxNineSliceCopies, s_MaxNineSliceCopies);
+		}
 
 		const AffineTransform2D basis{ ToAffineTransform2D(transform) };
 		const Vector2f axisY{ specification.Space == RenderSpace::Screen ? -basis.AxisY : basis.AxisY };
 		const Vector2f regionPosition{ region.Position };
 		const TextureFilter filter{ ResolveTextureFilter(texture) };
 
-		for (const NineSliceSpan& row : rows)
+		for (const NineSliceSpan& row : m_NineSliceRows)
 		{
-			for (const NineSliceSpan& column : columns)
+			for (const NineSliceSpan& column : m_NineSliceColumns)
 			{
 				if (row.Length <= 0.0f || column.Length <= 0.0f)
 				{

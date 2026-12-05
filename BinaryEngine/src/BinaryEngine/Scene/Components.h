@@ -7,6 +7,7 @@
 #include "BinaryEngine/Physics/CharacterControllerTypes.h"
 #include "BinaryEngine/Physics/PhysicsTypes.h"
 #include "BinaryEngine/Renderer/AnimationClip.h"
+#include "BinaryEngine/Renderer/NineSliceSpecification.h"
 #include "BinaryEngine/Renderer/SpriteSpecification.h"
 #include "BinaryEngine/Renderer/TextSpecification.h"
 #include "BinaryEngine/Renderer/TextureRegion.h"
@@ -43,6 +44,18 @@ namespace BinaryEngine {
 			TextureHandle(handle) {}
 		SpriteComponent(AssetHandle handle, const TextureRegion& region) :
 			TextureHandle(handle), Region(region), UseRegion(true) {}
+	};
+
+	struct NineSliceComponent {
+		AssetHandle TextureHandle{};
+		TextureRegion Region{};
+		NineSliceSpecification Specification{};
+		SpriteSpecification Sprite{};
+
+		NineSliceComponent() = default;
+		NineSliceComponent(const NineSliceComponent&) = default;
+		NineSliceComponent(AssetHandle textureHandle, const TextureRegion& region, const NineSliceSpecification& specification) :
+			TextureHandle(textureHandle), Region(region), Specification(specification) {}
 	};
 
 	struct TextComponent {
