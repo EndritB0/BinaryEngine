@@ -36,6 +36,7 @@ namespace Sandbox {
 		BinaryEngine::Color GetButtonTint(std::size_t buttonIndex) const;
 		void DrawShapes();
 		void DrawButtons();
+		void DrawScrollList();
 
 	private:
 		BinaryEngine::OrthographicCamera m_Camera{ m_Context.window.GetResolution(), m_Context.camera };
@@ -53,6 +54,8 @@ namespace Sandbox {
 		std::optional<std::size_t> m_HoveredButtonIndex;
 		std::optional<std::size_t> m_PressedButtonIndex;
 		float m_AllyFlashSecondsLeft{ 0.0f };
+		float m_ListScroll{ 0.0f };
+		bool m_ClipsEnabled{ true };
 
 		BinaryEngine::AnimationClip m_IdleClip;
 		BinaryEngine::AnimationClip m_MovingClip;

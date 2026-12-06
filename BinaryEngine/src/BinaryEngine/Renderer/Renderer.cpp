@@ -264,7 +264,8 @@ namespace BinaryEngine {
 		void AddShape(Detail::ShapeType shapeType, Vector2f center, Vector2f edgeX, Vector2f edgeY, Vector2f halfSize, Color color, float outlineThickness, float sortZ, RenderSpace space);
 		void ResetFrame();
 		void SetSceneViewport(SDL_GPURenderPass* renderPass, const Detail::SceneRecord& scene);
-		void DrawBatches(SDL_GPURenderPass* renderPass, const glm::mat4& viewProjection, std::size_t firstBatch, std::size_t batchCount, const Detail::RenderState*& boundState, Detail::BatchRendererType& boundRendererType);
+		void SetScissor(SDL_GPURenderPass* renderPass, std::uint32_t clipIndex);
+		void DrawBatches(SDL_GPURenderPass* renderPass, const glm::mat4& viewProjection, std::size_t firstBatch, std::size_t batchCount, const Detail::RenderState*& boundState, Detail::BatchRendererType& boundRendererType, std::uint32_t& boundClipIndex);
 		void DrawFrame(bool drawItems);
 		bool UploadFrame();
 		void SubmitFrame();
@@ -466,7 +467,7 @@ namespace BinaryEngine {
 
 		const Vector2f screenViewSize{ camera.GetScreenViewSize() };
 		const CameraViewport viewport{ m_Data->m_HasCustomViewport ? CameraViewport{ m_Data->m_ViewportPosition, m_Data->m_ViewportSize } : camera.CalculateViewport(swapchainSize) };
-		m_Data->m_Queue.OpenScene(camera.GetViewProjectionMatrix(), glm::ortho(0.0f, screenViewSize.x, screenViewSize.y, 0.0f, -1.0f, 1.0f), viewport);
+		m_Data->m_Queue.OpenScene(camera.GetViewProjectionMatrix(), glm::ortho(0.0f, screenViewSize.x, screenViewSize.y, 0.0f, -1.0f, 1.0f), viewport, swapchainSize, screenViewSize);
 
 		const Vector2i marginPixelSize{ viewport.Size.x > 0 && viewport.Size.y > 0 ? viewport.Size : swapchainSize };
 		m_Data->m_WorldShapeMargin = CalculateShapeMargin(camera.GetWorldViewSize(), marginPixelSize);
@@ -496,6 +497,26 @@ namespace BinaryEngine {
 		const Detail::SceneRecord& scene{ m_Data->m_Queue.CloseScene() };
 		m_Data->m_Statistics.quadCount = scene.KeptEntryCount;
 		m_Data->m_Statistics.drawCalls = static_cast<std::uint32_t>(scene.WorldBatchCount + scene.ScreenBatchCount);
+	}
+
+	void Renderer::PushClipRectangle(Vector2f position, Vector2f size)
+	{
+		if (!m_Data->m_Queue.IsSceneOpen())
+		{
+			return;
+		}
+
+		m_Data->m_Queue.PushClipRectangle(position, size);
+	}
+
+	void Renderer::PopClipRectangle()
+	{
+		if (!m_Data->m_Queue.IsSceneOpen())
+		{
+			return;
+		}
+
+		m_Data->m_Queue.PopClipRectangle();
 	}
 
 	void Renderer::DrawSprite(const Texture2D& texture, const Transform& transform, const SpriteSpecification& specification)
@@ -533,7 +554,7 @@ namespace BinaryEngine {
 
 	void Renderer::DrawText(const Font& font, std::string_view text, const Transform& transform, const TextSpecification& specification)
 	{
-		if (!m_Data->m_Queue.IsSceneOpen() || !font.IsValid())
+		if (!m_Data->m_Queue.IsSceneOpen() || m_Data->m_Queue.IsClipEmpty() || !font.IsValid())
 		{
 			return;
 		}
@@ -626,7 +647,7 @@ namespace BinaryEngine {
 
 	void Renderer::RendererData::SubmitSprite(const Texture2D& texture, const Transform& transform, Vector2f quadSize, Vector2f uvMin, Vector2f uvMax, const SpriteSpecification& specification)
 	{
-		if (!m_Queue.IsSceneOpen())
+		if (!m_Queue.IsSceneOpen() || m_Queue.IsClipEmpty())
 		{
 			return;
 		}
@@ -660,7 +681,7 @@ namespace BinaryEngine {
 
 	void Renderer::RendererData::SubmitNineSlice(const Texture2D& texture, const Transform& transform, const TextureRegion& region, const NineSliceSpecification& nineSliceSpecification, const SpriteSpecification& specification)
 	{
-		if (!m_Queue.IsSceneOpen())
+		if (!m_Queue.IsSceneOpen() || m_Queue.IsClipEmpty())
 		{
 			return;
 		}
@@ -735,7 +756,7 @@ namespace BinaryEngine {
 
 	void Renderer::RendererData::AddShape(Detail::ShapeType shapeType, Vector2f center, Vector2f edgeX, Vector2f edgeY, Vector2f halfSize, Color color, float outlineThickness, float sortZ, RenderSpace space)
 	{
-		if (!m_Queue.HasRoomForEntry())
+		if (m_Queue.IsClipEmpty() || !m_Queue.HasRoomForEntry())
 		{
 			return;
 		}
@@ -771,7 +792,20 @@ namespace BinaryEngine {
 		SDL_SetGPUViewport(renderPass, &viewport);
 	}
 
-	void Renderer::RendererData::DrawBatches(SDL_GPURenderPass* renderPass, const glm::mat4& viewProjection, std::size_t firstBatch, std::size_t batchCount, const Detail::RenderState*& boundState, Detail::BatchRendererType& boundRendererType)
+	void Renderer::RendererData::SetScissor(SDL_GPURenderPass* renderPass, std::uint32_t clipIndex)
+	{
+		SDL_Rect scissor{ 0, 0, static_cast<int>(m_SwapchainWidth), static_cast<int>(m_SwapchainHeight) };
+
+		if (clipIndex != Detail::s_NoClip)
+		{
+			const Detail::ClipRectangle& clip{ m_Queue.GetClip(clipIndex) };
+			scissor = { clip.Position.x, clip.Position.y, clip.Size.x, clip.Size.y };
+		}
+
+		SDL_SetGPUScissor(renderPass, &scissor);
+	}
+
+	void Renderer::RendererData::DrawBatches(SDL_GPURenderPass* renderPass, const glm::mat4& viewProjection, std::size_t firstBatch, std::size_t batchCount, const Detail::RenderState*& boundState, Detail::BatchRendererType& boundRendererType, std::uint32_t& boundClipIndex)
 	{
 		if (batchCount == 0)
 		{
@@ -797,6 +831,12 @@ namespace BinaryEngine {
 				boundRendererType = batch.RendererType;
 			}
 
+			if (batch.ClipIndex != boundClipIndex)
+			{
+				SetScissor(renderPass, batch.ClipIndex);
+				boundClipIndex = batch.ClipIndex;
+			}
+
 			renderer.DrawBatch(renderPass, batch);
 		}
 	}
@@ -820,12 +860,13 @@ namespace BinaryEngine {
 		{
 			const Detail::RenderState* boundState{ nullptr };
 			Detail::BatchRendererType boundRendererType{ Detail::BatchRendererType::Count };
+			std::uint32_t boundClipIndex{ Detail::s_NoClip };
 
 			for (const Detail::SceneRecord& scene : m_Queue.GetScenes())
 			{
 				SetSceneViewport(renderPass, scene);
-				DrawBatches(renderPass, scene.ViewProjectionMatrix, scene.FirstBatch, scene.WorldBatchCount, boundState, boundRendererType);
-				DrawBatches(renderPass, scene.ScreenViewProjectionMatrix, scene.FirstBatch + scene.WorldBatchCount, scene.ScreenBatchCount, boundState, boundRendererType);
+				DrawBatches(renderPass, scene.ViewProjectionMatrix, scene.FirstBatch, scene.WorldBatchCount, boundState, boundRendererType, boundClipIndex);
+				DrawBatches(renderPass, scene.ScreenViewProjectionMatrix, scene.FirstBatch + scene.WorldBatchCount, scene.ScreenBatchCount, boundState, boundRendererType, boundClipIndex);
 			}
 		}
 

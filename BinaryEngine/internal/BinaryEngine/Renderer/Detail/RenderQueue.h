@@ -3,10 +3,12 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <vector>
 
 #include <glm/glm.hpp>
 
+#include "BinaryEngine/Core/Math.h"
 #include "BinaryEngine/Renderer/CameraSpecification.h"
 #include "BinaryEngine/Renderer/Detail/BatchRendererType.h"
 #include "BinaryEngine/Renderer/RenderSpace.h"
@@ -20,10 +22,18 @@ namespace BinaryEngine::Detail {
 
 	inline constexpr std::uint32_t s_AbsoluteMaxQuads{ 16000000 };
 
+	inline constexpr std::uint32_t s_NoClip{ std::numeric_limits<std::uint32_t>::max() };
+
+	struct ClipRectangle {
+		Vector2i Position{ 0, 0 };
+		Vector2i Size{ 0, 0 };
+	};
+
 	struct RenderQueueEntry {
 		const RenderState* State{ nullptr };
 		::SDL_GPUTexture* Texture{ nullptr };
 		TextureFilter Filter{ TextureFilter::Nearest };
+		std::uint32_t ClipIndex{ s_NoClip };
 		std::uint32_t CommandIndex{ 0 };
 		float SortZ{ 0.0f };
 		BatchRendererType RendererType{ BatchRendererType::Sprite };
@@ -34,6 +44,7 @@ namespace BinaryEngine::Detail {
 		const RenderState* State{ nullptr };
 		::SDL_GPUTexture* Texture{ nullptr };
 		TextureFilter Filter{ TextureFilter::Nearest };
+		std::uint32_t ClipIndex{ s_NoClip };
 		BatchRendererType RendererType{ BatchRendererType::Sprite };
 		std::uint32_t FirstItem{ 0 };
 		std::uint32_t ItemCount{ 0 };
@@ -55,10 +66,23 @@ namespace BinaryEngine::Detail {
 		void Initialise(std::uint32_t initialEntryCapacity, std::uint32_t maxEntryCount);
 		void ResetFrame();
 
-		void OpenScene(const glm::mat4& viewProjectionMatrix, const glm::mat4& screenViewProjectionMatrix, const CameraViewport& viewport);
+		void OpenScene(const glm::mat4& viewProjectionMatrix, const glm::mat4& screenViewProjectionMatrix, const CameraViewport& viewport, Vector2i targetSize, Vector2f screenViewSize);
 		const SceneRecord& CloseScene();
 		void DiscardOpenScene();
 		bool IsSceneOpen() const { return m_SceneOpen; }
+		void PushClipRectangle(Vector2f position, Vector2f size);
+		void PopClipRectangle();
+		const ClipRectangle& GetClip(std::uint32_t clipIndex) const { return m_Clips[clipIndex]; }
+
+		bool IsClipEmpty() const
+		{
+			if (m_ClipStack.empty())
+			{
+				return false;
+			}
+			const ClipRectangle& clip{ m_Clips[m_ClipStack.back()] };
+			return clip.Size.x <= 0 || clip.Size.y <= 0;
+		}
 
 		bool HasRoomForEntry()
 		{
@@ -73,7 +97,7 @@ namespace BinaryEngine::Detail {
 
 		void AddEntry(const RenderState* state, ::SDL_GPUTexture* texture, TextureFilter filter, std::uint32_t commandIndex, float sortZ, BatchRendererType rendererType, RenderSpace space)
 		{
-			m_Entries.emplace_back(state, texture, filter, commandIndex, sortZ, rendererType, space);
+			m_Entries.emplace_back(state, texture, filter, m_ClipStack.empty() ? s_NoClip : m_ClipStack.back(), commandIndex, sortZ, rendererType, space);
 		}
 
 		bool ConsumeDropWarning();
@@ -85,6 +109,8 @@ namespace BinaryEngine::Detail {
 
 	private:
 		std::size_t AppendBatches(const SceneRecord& scene, std::uint32_t firstKeyIndex, std::uint32_t keyCount);
+		ClipRectangle MapToPixels(Vector2f position, Vector2f size) const;
+		void ClearClipStack();
 
 	private:
 		std::vector<RenderQueueEntry> m_Entries;
@@ -92,6 +118,11 @@ namespace BinaryEngine::Detail {
 		std::array<std::vector<std::uint32_t>, s_BatchRendererCount> m_DrawOrders;
 		std::vector<RenderBatch> m_Batches;
 		std::vector<SceneRecord> m_Scenes;
+		std::vector<ClipRectangle> m_Clips;
+		std::vector<std::uint32_t> m_ClipStack;
+		CameraViewport m_ClipViewport{};
+		ClipRectangle m_ClipBounds{};
+		Vector2f m_ScreenViewSize{ 0.0f, 0.0f };
 		std::uint32_t m_MaxEntryCount{ 0 };
 		std::uint32_t m_KeptEntryCount{ 0 };
 		std::uint32_t m_FrameDroppedEntryCount{ 0 };

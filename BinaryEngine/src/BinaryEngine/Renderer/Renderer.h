@@ -56,6 +56,8 @@ namespace BinaryEngine {
 		void SetClearColor(const Color& color);
 		void BeginScene(OrthographicCamera& camera);
 		void EndScene();
+		void PushClipRectangle(Vector2f position, Vector2f size);
+		void PopClipRectangle();
 		void DrawSprite(const Texture2D& texture, const Transform& transform, const SpriteSpecification& specification = SpriteSpecification());
 		void DrawSprite(const Texture2D& texture, const Transform& transform, const TextureRegion& region, const SpriteSpecification& specification = SpriteSpecification());
 		void DrawNineSlice(const Texture2D& texture, const Transform& transform, const TextureRegion& region, const NineSliceSpecification& nineSliceSpecification, const SpriteSpecification& specification = SpriteSpecification());

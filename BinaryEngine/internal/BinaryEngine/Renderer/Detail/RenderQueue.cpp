@@ -20,6 +20,31 @@ namespace {
 		return spaceBit | (static_cast<std::uint64_t>(ToOrderableBits(sortZ)) << s_SortKeyIndexBits) | sceneEntryIndex;
 	}
 
+	std::int32_t ToFirstPixel(float edge)
+	{
+		return static_cast<std::int32_t>(std::ceil(edge - 0.5f));
+	}
+
+	bool IsEmptyClip(const BinaryEngine::Detail::ClipRectangle& clip)
+	{
+		return clip.Size.x <= 0 || clip.Size.y <= 0;
+	}
+
+	BinaryEngine::Detail::ClipRectangle IntersectClipRectangles(const BinaryEngine::Detail::ClipRectangle& clip, const BinaryEngine::Detail::ClipRectangle& bounds)
+	{
+		const std::int32_t left{ std::max(clip.Position.x, bounds.Position.x) };
+		const std::int32_t top{ std::max(clip.Position.y, bounds.Position.y) };
+		const std::int32_t right{ std::min(clip.Position.x + clip.Size.x, bounds.Position.x + bounds.Size.x) };
+		const std::int32_t bottom{ std::min(clip.Position.y + clip.Size.y, bounds.Position.y + bounds.Size.y) };
+
+		if (right <= left || bottom <= top)
+		{
+			return {};
+		}
+
+		return { { left, top }, { right - left, bottom - top } };
+	}
+
 }
 
 namespace BinaryEngine::Detail {
@@ -47,6 +72,8 @@ namespace BinaryEngine::Detail {
 		}
 		m_Batches.clear();
 		m_Scenes.clear();
+		m_Clips.clear();
+		m_Clips.clear();
 		m_SceneOpen = false;
 		m_KeptEntryCount = 0;
 
@@ -57,18 +84,24 @@ namespace BinaryEngine::Detail {
 		m_FrameDroppedEntryCount = 0;
 	}
 
-	void RenderQueue::OpenScene(const glm::mat4& viewProjectionMatrix, const glm::mat4& screenViewProjectionMatrix, const CameraViewport& viewport)
+	void RenderQueue::OpenScene(const glm::mat4& viewProjectionMatrix, const glm::mat4& screenViewProjectionMatrix, const CameraViewport& viewport, Vector2i targetSize, Vector2f screenViewSize)
 	{
 		SceneRecord& scene{ m_Scenes.emplace_back() };
 		scene.ViewProjectionMatrix = viewProjectionMatrix;
 		scene.ScreenViewProjectionMatrix = screenViewProjectionMatrix;
 		scene.Viewport = viewport;
 		scene.FirstEntry = m_Entries.size();
+		const bool hasViewport{ viewport.Size.x > 0 && viewport.Size.y > 0 };
+		m_ClipViewport = hasViewport ? viewport : CameraViewport{ { 0, 0 }, targetSize };
+		m_ClipBounds = IntersectClipRectangles({ m_ClipViewport.Position, m_ClipViewport.Size }, { { 0, 0 }, targetSize });
+		m_ScreenViewSize = screenViewSize;
+		m_ClipStack.clear();
 		m_SceneOpen = true;
 	}
 
 	const SceneRecord& RenderQueue::CloseScene()
 	{
+		ClearClipStack();
 		m_SceneOpen = false;
 
 		SceneRecord& scene{ m_Scenes.back() };
@@ -102,9 +135,53 @@ namespace BinaryEngine::Detail {
 
 	void RenderQueue::DiscardOpenScene()
 	{
+		ClearClipStack();
 		m_Entries.resize(m_Scenes.back().FirstEntry);
 		m_Scenes.pop_back();
 		m_SceneOpen = false;
+	}
+
+	void RenderQueue::PushClipRectangle(Vector2f position, Vector2f size)
+	{
+		const ClipRectangle& parent{ m_ClipStack.empty() ? m_ClipBounds : m_Clips[m_ClipStack.back()] };
+		const bool isMappable{ !IsEmptyClip(parent)
+			&& std::isfinite(position.x) && std::isfinite(position.y) && std::isfinite(size.x) && std::isfinite(size.y)
+			&& size.x > 0.0f && size.y > 0.0f
+			&& m_ScreenViewSize.x > 0.0f && m_ScreenViewSize.y > 0.0f };
+		const ClipRectangle& clip{ isMappable ? IntersectClipRectangles(MapToPixels(position, size), parent) : ClipRectangle{} };
+		m_ClipStack.push_back(static_cast<std::uint32_t>(m_Clips.size()));
+		m_Clips.push_back(clip);
+	}
+
+	void RenderQueue::PopClipRectangle()
+	{
+		CORE_ASSERT(!m_ClipStack.empty(), "PopClipRectangle with no clip pushed");
+
+		if (!m_ClipStack.empty())
+		{
+			m_ClipStack.pop_back();
+		}
+	}
+
+	ClipRectangle RenderQueue::MapToPixels(Vector2f position, Vector2f size) const
+	{
+		const Vector2f pixelsPerUnit{ Vector2f{ m_ClipViewport.Size } / m_ScreenViewSize };
+		const Vector2f viewportPosition{ m_ClipViewport.Position };
+		const Vector2f boundsStart{ m_ClipBounds.Position };
+		const Vector2f boundsEnd{ m_ClipBounds.Position + m_ClipBounds.Size };
+
+		const Vector2f start{ glm::clamp(viewportPosition + position * pixelsPerUnit, boundsStart, boundsEnd) };
+		const Vector2f end{ glm::clamp(viewportPosition + (position + size) * pixelsPerUnit, boundsStart, boundsEnd) };
+
+		const Vector2i firstPixel{ ToFirstPixel(start.x), ToFirstPixel(start.y) };
+		const Vector2i endPixel{ ToFirstPixel(end.x), ToFirstPixel(end.y) };
+		return { firstPixel, endPixel - firstPixel };
+	}
+
+	void RenderQueue::ClearClipStack()
+	{
+		CORE_ASSERT(m_ClipStack.empty(), "The scene ennded with {} clips still pushed", m_ClipStack.size());
+		m_ClipStack.clear();
 	}
 
 	bool RenderQueue::ConsumeDropWarning()
@@ -132,11 +209,12 @@ namespace BinaryEngine::Detail {
 			const bool startsNewBatch{ m_Batches.size() == firstBatchIndex
 				|| m_Batches.back().RendererType != entry.RendererType
 				|| m_Batches.back().State != entry.State
-				|| m_Batches.back().Texture != entry.Texture };
+				|| m_Batches.back().Texture != entry.Texture
+				|| m_Batches.back().ClipIndex != entry.ClipIndex };
 
 			if (startsNewBatch)
 			{
-				m_Batches.emplace_back(entry.State, entry.Texture, entry.Filter, entry.RendererType, static_cast<std::uint32_t>(drawOrder.size()), 0);
+				m_Batches.emplace_back(entry.State, entry.Texture, entry.Filter, entry.ClipIndex, entry.RendererType, static_cast<std::uint32_t>(drawOrder.size()), 0);
 			}
 
 			drawOrder.push_back(entry.CommandIndex);

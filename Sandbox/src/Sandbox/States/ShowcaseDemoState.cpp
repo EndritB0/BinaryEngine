@@ -21,7 +21,7 @@ namespace Sandbox {
 
 	namespace {
 
-		constexpr std::string_view s_HudText{ "Binary Engine\nWASD to move, scroll to zoom\nWalk over the red square, under the green circle\nMouse: hover and click the buttons" };
+		constexpr std::string_view s_HudText{ "Binary Engine\nWASD to move, scroll to zoom\nWalk over the red square, under the green circle\nMouse: hover and click the buttons, wheel over the list" };
 		constexpr float s_HudTextSize{ 16.0f };
 		constexpr float s_HudTextLeft{ 8.0f };
 		constexpr float s_HudTextBaseline{ 20.0f };
@@ -60,7 +60,8 @@ namespace Sandbox {
 		constexpr BinaryEngine::Color s_ButtonPressedTint{ 0x70, 0x88, 0xC0 };
 		constexpr std::size_t s_FlashAllyButton{ 0 };
 		constexpr std::size_t s_FadePlayerButton{ 1 };
-		constexpr std::array<std::string_view, 2> s_ButtonLabels{ "Flash ally", "Fade player" };
+		constexpr std::size_t s_ClipsButton{ 2 };
+		constexpr std::array<std::string_view, 3> s_ButtonLabels{ "Flash ally", "Fade player", "Clips on/off" };
 		constexpr BinaryEngine::Color s_AllyFlashTint{ 0xFF, 0x40, 0x40 };
 		constexpr float s_AllyFlashSeconds{ 0.3f };
 		constexpr std::uint8_t s_OpaqueAlpha{ 0xFF };
@@ -71,6 +72,20 @@ namespace Sandbox {
 		constexpr float s_FrameCenterX{ -40.0f };
 		constexpr float s_FrameZ{ 2.0f };
 		constexpr float s_FrameLabelZ{ 2.5f };
+		constexpr float s_ListWidth{ 120.0f };
+		constexpr float s_ListHeight{ 150.0f };
+		constexpr float s_ListTop{ 112.0f };
+		constexpr float s_ListBorder{ 4.0f };
+		constexpr float s_ListTitleHeight{ 20.0f };
+		constexpr float s_ListTitleLeft{ 4.0f };
+		constexpr float s_ListRowHeight{ 20.0f };
+		constexpr float s_ListRowIconCenterX{ 12.0f };
+		constexpr float s_ListRowLabelLeft{ 24.0f };
+		constexpr float s_ListInnerClipOverhang{ 24.0f };
+		constexpr float s_ListScrollStep{ 20.0f };
+		constexpr std::string_view s_ListTitle{ "Scroll list" };
+		constexpr std::array<std::string_view, 12> s_ListRowLabels{ "Row 1", "Row 2", "Row 3", "Row 4", "Row 5", "Row 6", "Row 7", "Row 8", "Row 9", "Row 10", "Row 11", "Row 12" };
+		constexpr float s_ListMaxScroll{ s_ListRowHeight * static_cast<float>(s_ListRowLabels.size()) - (s_ListHeight - 2.0f * s_ListBorder - s_ListTitleHeight) };
 
 		struct FrameExample {
 			float CenterY{};
@@ -89,6 +104,11 @@ namespace Sandbox {
 		BinaryEngine::Vector2f GetButtonTopLeft(std::size_t buttonIndex, float screenWidth)
 		{
 			return { screenWidth - s_ButtonMargin - s_ButtonWidth, s_ButtonMargin + static_cast<float>(buttonIndex) * (s_ButtonHeight + s_ButtonSpacing) };
+		}
+
+		BinaryEngine::Vector2f GetListTopLeft(float screenWidth)
+		{
+			return { screenWidth - s_ButtonMargin - s_ListWidth, s_ListTop };
 		}
 
 		bool IsInsideRectangle(BinaryEngine::Vector2f point, BinaryEngine::Vector2f topLeft, BinaryEngine::Vector2f size)
@@ -270,6 +290,7 @@ namespace Sandbox {
 		m_ActiveScene.OnRender(m_Context.renderer, m_Context.assetManager);
 		DrawShapes();
 		DrawButtons();
+		DrawScrollList();
 		m_Context.renderer.EndScene();
 	}
 
@@ -331,8 +352,63 @@ namespace Sandbox {
 		}
 	}
 
+	void ShowcaseDemoState::DrawScrollList()
+	{
+		const auto atlas{ m_Context.assetManager.GetAsset<BinaryEngine::Texture2D>(m_UiAtlasHandle) };
+		const auto characterTexture{ m_Context.assetManager.GetAsset<BinaryEngine::Texture2D>(m_CharacterTextureHandle) };
+		const auto font{ m_Context.assetManager.GetAsset<BinaryEngine::Font>(m_FontHandle) };
+		if (!atlas || !characterTexture || !font)
+		{
+			return;
+		}
+
+		BinaryEngine::Renderer& renderer{ m_Context.renderer };
+		const BinaryEngine::Vector3f noRotation{ 0.0f, 0.0f, 0.0f };
+		const BinaryEngine::Vector3f unitScale{ 1.0f, 1.0f, 1.0f };
+		const BinaryEngine::TextSpecification labelSpecification{ .Size{ s_UiTextSize }, .FillColor{ s_UiTextColor }, .Space{ BinaryEngine::RenderSpace::Screen } };
+		const BinaryEngine::Vector2f topLeft{ GetListTopLeft(m_Camera.GetScreenViewSize().x) };
+		const BinaryEngine::Vector2f insideTopLeft{ topLeft + s_ListBorder };
+		const float insideWidth{ s_ListWidth - 2.0f * s_ListBorder };
+		const float rowsTop{ insideTopLeft.y + s_ListTitleHeight };
+
+		renderer.DrawNineSlice(*atlas, { { topLeft.x + s_ListWidth * 0.5f, topLeft.y + s_ListHeight * 0.5f, s_UiPanelZ }, noRotation, unitScale }, s_PanelRegion, { .Size{ s_ListWidth, s_ListHeight }, .Borders{ s_PanelBorders } }, { .Tint{ s_ButtonIdleTint }, .Space{ BinaryEngine::RenderSpace::Screen } });
+
+		if (m_ClipsEnabled)
+		{
+			renderer.PushClipRectangle(insideTopLeft, { insideWidth, s_ListHeight - 2.0f * s_ListBorder });
+		}
+
+		renderer.DrawText(*font, s_ListTitle, { { insideTopLeft.x + s_ListTitleLeft, insideTopLeft.y + s_ListTitleHeight * 0.5f + m_UiTextBaselineOffset, s_UiTextZ }, noRotation, unitScale }, labelSpecification);
+
+		if (m_ClipsEnabled)
+		{
+			renderer.PushClipRectangle({ insideTopLeft.x, rowsTop }, { insideWidth, topLeft.y + s_ListHeight + s_ListInnerClipOverhang - rowsTop });
+		}
+
+		for (std::size_t rowIndex{ 0 }; rowIndex < s_ListRowLabels.size(); rowIndex++)
+		{
+			const float rowCenterY{ rowsTop + s_ListRowHeight * (static_cast<float>(rowIndex) + 0.5f) - m_ListScroll };
+			renderer.DrawSprite(*characterTexture, { { insideTopLeft.x + s_ListRowIconCenterX, rowCenterY, s_UiIconZ }, noRotation, unitScale }, s_IconRegion, { .Space{ BinaryEngine::RenderSpace::Screen } });
+			renderer.DrawText(*font, s_ListRowLabels[rowIndex], { { insideTopLeft.x + s_ListRowLabelLeft, rowCenterY + m_UiTextBaselineOffset, s_UiTextZ }, noRotation, unitScale }, labelSpecification);
+		}
+
+		if (m_ClipsEnabled)
+		{
+			renderer.PopClipRectangle();
+			renderer.PopClipRectangle();
+		}
+	}
+
 	bool ShowcaseDemoState::OnMouseScrolled(BinaryEngine::MouseScrolledEvent& event)
 	{
+		const BinaryEngine::Vector2f cursorPosition{ m_Camera.WindowToScreen(BinaryEngine::Input::GetMousePosition()) };
+		if (IsInsideRectangle(cursorPosition, GetListTopLeft(m_Camera.GetScreenViewSize().x), { s_ListWidth, s_ListHeight }))
+		{
+			const float scrollStep{ event.GetOffsetY() > 0.0f ? -s_ListScrollStep : s_ListScrollStep };
+			m_ListScroll = std::clamp(m_ListScroll + scrollStep, 0.0f, s_ListMaxScroll);
+			return true;
+		}
+
 		const float zoomStep{ event.GetOffsetY() > 0.0f ? 1.1f : (1.0f / 1.1f) };
 		m_Camera.SetZoom(m_Camera.GetZoom() * zoomStep);
 		return true;
@@ -395,6 +471,12 @@ namespace Sandbox {
 			{
 				std::uint8_t& playerAlpha{ m_PlayerEntity.GetComponent<BinaryEngine::SpriteComponent>().Specification.Tint.alpha };
 				playerAlpha = playerAlpha == s_OpaqueAlpha ? s_FadedAlpha : s_OpaqueAlpha;
+				return;
+			}
+
+			case s_ClipsButton:
+			{
+				m_ClipsEnabled = !m_ClipsEnabled;
 				return;
 			}
 
