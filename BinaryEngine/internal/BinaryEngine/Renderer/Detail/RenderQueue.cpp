@@ -25,11 +25,6 @@ namespace {
 		return static_cast<std::int32_t>(std::ceil(edge - 0.5f));
 	}
 
-	bool IsEmptyClip(const BinaryEngine::Detail::ClipRectangle& clip)
-	{
-		return clip.Size.x <= 0 || clip.Size.y <= 0;
-	}
-
 	BinaryEngine::Detail::ClipRectangle IntersectClipRectangles(const BinaryEngine::Detail::ClipRectangle& clip, const BinaryEngine::Detail::ClipRectangle& bounds)
 	{
 		const std::int32_t left{ std::max(clip.Position.x, bounds.Position.x) };
@@ -73,7 +68,7 @@ namespace BinaryEngine::Detail {
 		m_Batches.clear();
 		m_Scenes.clear();
 		m_Clips.clear();
-		m_Clips.clear();
+		m_ClipStack.clear();
 		m_SceneOpen = false;
 		m_KeptEntryCount = 0;
 
@@ -144,7 +139,7 @@ namespace BinaryEngine::Detail {
 	void RenderQueue::PushClipRectangle(Vector2f position, Vector2f size)
 	{
 		const ClipRectangle& parent{ m_ClipStack.empty() ? m_ClipBounds : m_Clips[m_ClipStack.back()] };
-		const bool isMappable{ !IsEmptyClip(parent)
+		const bool isMappable{ !parent.IsEmpty()
 			&& std::isfinite(position.x) && std::isfinite(position.y) && std::isfinite(size.x) && std::isfinite(size.y)
 			&& size.x > 0.0f && size.y > 0.0f
 			&& m_ScreenViewSize.x > 0.0f && m_ScreenViewSize.y > 0.0f };
@@ -180,7 +175,7 @@ namespace BinaryEngine::Detail {
 
 	void RenderQueue::ClearClipStack()
 	{
-		CORE_ASSERT(m_ClipStack.empty(), "The scene ennded with {} clips still pushed", m_ClipStack.size());
+		CORE_ASSERT(m_ClipStack.empty(), "The scene ended with {} clips still pushed", m_ClipStack.size());
 		m_ClipStack.clear();
 	}
 

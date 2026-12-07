@@ -27,6 +27,8 @@ namespace BinaryEngine::Detail {
 	struct ClipRectangle {
 		Vector2i Position{ 0, 0 };
 		Vector2i Size{ 0, 0 };
+
+		bool IsEmpty() const { return Size.x <= 0 || Size.y <= 0; }
 	};
 
 	struct RenderQueueEntry {
@@ -80,8 +82,7 @@ namespace BinaryEngine::Detail {
 			{
 				return false;
 			}
-			const ClipRectangle& clip{ m_Clips[m_ClipStack.back()] };
-			return clip.Size.x <= 0 || clip.Size.y <= 0;
+			return m_Clips[m_ClipStack.back()].IsEmpty();
 		}
 
 		bool HasRoomForEntry()

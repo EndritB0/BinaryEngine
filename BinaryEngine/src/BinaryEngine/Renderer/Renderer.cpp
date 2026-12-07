@@ -701,10 +701,10 @@ namespace BinaryEngine {
 		}
 
 		const NineSliceBorders& borders{ nineSliceSpecification.Borders };
-		const bool columnsLimitied{ LayoutNineSliceAxis(m_NineSliceColumns, size.x, borders.Left, borders.Right, region.Size.x, nineSliceSpecification.HorizontalFill) };
+		const bool columnsLimited{ LayoutNineSliceAxis(m_NineSliceColumns, size.x, borders.Left, borders.Right, region.Size.x, nineSliceSpecification.HorizontalFill) };
 		const bool rowsLimited{ LayoutNineSliceAxis(m_NineSliceRows, size.y, borders.Top, borders.Bottom, region.Size.y, nineSliceSpecification.VerticalFill) };
 
-		if ((columnsLimitied || rowsLimited) && !m_NineSliceCopyLimitWarned)
+		if ((columnsLimited || rowsLimited) && !m_NineSliceCopyLimitWarned)
 		{
 			m_NineSliceCopyLimitWarned = true;
 			CORE_WARN("[Renderer] A 9-slice needed more than {} copies on one axis, so it's drawn with {} stretched copies instead. Further cases aren't logged.", s_MaxNineSliceCopies, s_MaxNineSliceCopies);
