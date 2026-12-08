@@ -258,7 +258,7 @@ namespace BinaryEngine {
 		Color m_ClearColor{ Color::Black };
 		RendererSpecification m_Specification;
 
-		void SubmitSprite(const Texture2D& texture, const Transform& transform, Vector2f quadSize, Vector2f uvMin, Vector2f uvMax, const SpriteSpecification& specification);
+		void SubmitSprite(const Texture2D& texture, const Transform& transform, const Vector2f& quadSize, const Vector2f& uvMin, const Vector2f& uvMax, const SpriteSpecification& specification);
 		void SubmitNineSlice(const Texture2D& texture, const Transform& transform, const TextureRegion& region, const NineSliceSpecification& nineSliceSpecification, const SpriteSpecification& specification);
 		void SubmitShape(Detail::ShapeType shapeType, const Transform& transform, const ShapeSpecification& specification);
 		void AddShape(Detail::ShapeType shapeType, Vector2f center, Vector2f edgeX, Vector2f edgeY, Vector2f halfSize, Color color, float outlineThickness, float sortZ, RenderSpace space);
@@ -645,7 +645,7 @@ namespace BinaryEngine {
 		m_Data->AddShape(Detail::ShapeType::Rectangle, (start + end) * 0.5f, lineVector, edgeY, halfSize, specification.Color, 0.0f, specification.SortZ, specification.Space);
 	}
 
-	void Renderer::RendererData::SubmitSprite(const Texture2D& texture, const Transform& transform, Vector2f quadSize, Vector2f uvMin, Vector2f uvMax, const SpriteSpecification& specification)
+	void Renderer::RendererData::SubmitSprite(const Texture2D& texture, const Transform& transform, const Vector2f& quadSize, const Vector2f& uvMin, const Vector2f& uvMax, const SpriteSpecification& specification)
 	{
 		if (!m_Queue.IsSceneOpen() || m_Queue.IsClipEmpty())
 		{
@@ -675,7 +675,19 @@ namespace BinaryEngine {
 		const Vector2f edgeX{ basis.AxisX * quadSize.x };
 		const Vector2f edgeY{ axisY * quadSize.y };
 
-		const std::uint32_t commandIndex{ m_SpriteRenderer.AddCommand(basis.Translation - (edgeX + edgeY) * 0.5f, edgeX, edgeY, { uvMin.x, uvMax.y }, { uvMax.x, uvMin.y }, specification.Tint) };
+		std::uint32_t commandIndex{};
+		Detail::SpriteCommand& command{ m_SpriteRenderer.EmplaceCommand(commandIndex) };
+		command.Origin.x = basis.Translation.x - (edgeX.x + edgeY.x) * 0.5f;
+		command.Origin.y = basis.Translation.y - (edgeX.y + edgeY.y) * 0.5f;
+		command.EdgeX.x = edgeX.x;
+		command.EdgeX.y = edgeX.y;
+		command.EdgeY.x = edgeY.x;
+		command.EdgeY.y = edgeY.y;
+		command.UVStart.x = uvMin.x;
+		command.UVStart.y = uvMax.y;
+		command.UVEnd.x = uvMax.x;
+		command.UVEnd.y = uvMin.y;
+		command.VertexColor = specification.Tint;
 		m_Queue.AddEntry(m_SpriteRenderer.GetRenderState(), nativeTexture, ResolveTextureFilter(texture), commandIndex, transform.Position.z, Detail::BatchRendererType::Sprite, specification.Space);
 	}
 

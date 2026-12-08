@@ -39,6 +39,12 @@ namespace BinaryEngine::Detail {
 			return commandIndex;
 		}
 
+		SpriteCommand& EmplaceCommand(std::uint32_t& commandIndex)
+		{
+			commandIndex = static_cast<std::uint32_t>(m_Commands.size());
+			return m_Commands.emplace_back();
+		}
+
 		virtual bool IsValid() const override;
 		virtual void Release(::SDL_GPUDevice* device) override;
 		virtual void ResetFrame() override;
