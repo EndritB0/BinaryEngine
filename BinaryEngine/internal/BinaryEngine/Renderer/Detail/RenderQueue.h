@@ -109,6 +109,7 @@ namespace BinaryEngine::Detail {
 		const RenderBatch& GetBatch(std::size_t batchIndex) const { return m_Batches[batchIndex]; }
 
 	private:
+		void SortKeys();
 		std::size_t AppendBatches(const SceneRecord& scene, std::uint32_t firstKeyIndex, std::uint32_t keyCount);
 		ClipRectangle MapToPixels(Vector2f position, Vector2f size) const;
 		void ClearClipStack();
@@ -116,6 +117,7 @@ namespace BinaryEngine::Detail {
 	private:
 		std::vector<RenderQueueEntry> m_Entries;
 		std::vector<std::uint64_t> m_SortKeys;
+		std::vector<std::uint64_t> m_SortScratch;
 		std::array<std::vector<std::uint32_t>, s_BatchRendererCount> m_DrawOrders;
 		std::vector<RenderBatch> m_Batches;
 		std::vector<SceneRecord> m_Scenes;

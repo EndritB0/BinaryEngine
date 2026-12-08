@@ -4,8 +4,13 @@
 namespace {
 
 	constexpr std::uint64_t s_ScreenSpaceKeyBit{ std::uint64_t{ 1 } << 63 };
+	constexpr std::uint64_t s_SortDigitBits{ 11 };
+	constexpr std::uint64_t s_SortDigitCount{ 3 };
+	constexpr std::size_t s_SortDigitBucketCount{ std::size_t{ 1 } << s_SortDigitBits };
+	constexpr std::uint64_t s_SortDigitMask{ s_SortDigitBucketCount - 1 };
 	constexpr std::uint32_t s_SortKeyIndexBits{ 31 };
 	constexpr std::uint64_t s_SortKeyIndexMask{ (std::uint64_t{ 1 } << s_SortKeyIndexBits) - 1 };
+	static_assert(s_SortKeyIndexBits + s_SortDigitBits * s_SortDigitCount == 64, "The sort digits must cover every key bit above the index bits");
 
 	std::uint32_t ToOrderableBits(float value)
 	{
@@ -18,6 +23,11 @@ namespace {
 	{
 		const std::uint64_t spaceBit{ space == BinaryEngine::RenderSpace::Screen ? s_ScreenSpaceKeyBit : 0 };
 		return spaceBit | (static_cast<std::uint64_t>(ToOrderableBits(sortZ)) << s_SortKeyIndexBits) | sceneEntryIndex;
+	}
+
+	std::size_t GetSortDigit(std::uint64_t sortKey, std::uint32_t digitIndex)
+	{
+		return (sortKey >> (s_SortKeyIndexBits + digitIndex * s_SortDigitBits)) & s_SortDigitMask;
 	}
 
 	std::int32_t ToFirstPixel(float edge)
@@ -50,6 +60,7 @@ namespace BinaryEngine::Detail {
 
 		m_Entries.reserve(initialEntryCapacity);
 		m_SortKeys.reserve(initialEntryCapacity);
+		m_SortScratch.reserve(initialEntryCapacity);
 		for (std::vector<std::uint32_t>& drawOrder : m_DrawOrders)
 		{
 			drawOrder.reserve(initialEntryCapacity);
@@ -108,7 +119,7 @@ namespace BinaryEngine::Detail {
 			const RenderQueueEntry& entry{ m_Entries[scene.FirstEntry + sceneEntryIndex] };
 			m_SortKeys.push_back(MakeSortKey(entry.Space, entry.SortZ, sceneEntryIndex));
 		}
-		std::sort(m_SortKeys.begin(), m_SortKeys.end());
+		SortKeys();
 
 		const auto firstScreenKey{ std::partition_point(m_SortKeys.begin(), m_SortKeys.end(), [](std::uint64_t sortKey) { return (sortKey & s_ScreenSpaceKeyBit) == 0; }) };
 		const std::uint32_t worldEntryCount{ static_cast<std::uint32_t>(firstScreenKey - m_SortKeys.begin()) };
@@ -188,6 +199,43 @@ namespace BinaryEngine::Detail {
 
 		m_DropWarned = true;
 		return true;
+	}
+
+	void RenderQueue::SortKeys()
+	{
+		const std::size_t keyCount{ m_SortKeys.size() };
+		if (keyCount == 0)
+		{
+			return;
+		}
+
+		std::array<std::array<std::uint32_t, s_SortDigitBucketCount>, s_SortDigitCount> histograms{};
+		for (const std::uint64_t sortKey : m_SortKeys)
+		{
+			for (std::uint32_t digitIndex{ 0 }; digitIndex < s_SortDigitCount; digitIndex++)
+			{
+				histograms[digitIndex][GetSortDigit(sortKey, digitIndex)]++;
+			}
+		}
+
+		m_SortScratch.resize(keyCount);
+		for (std::uint32_t digitIndex{ 0 }; digitIndex < s_SortDigitCount; digitIndex++)
+		{
+			std::array<std::uint32_t, s_SortDigitBucketCount>& histogram{ histograms[digitIndex] };
+			if (histogram[GetSortDigit(m_SortKeys[0], digitIndex)] == keyCount)
+			{
+				continue;
+			}
+
+			std::exclusive_scan(histogram.begin(), histogram.end(), histogram.begin(), std::uint32_t{ 0 });
+			for (const std::uint64_t sortKey : m_SortKeys)
+			{
+				m_SortScratch[histogram[GetSortDigit(sortKey, digitIndex)]++] = sortKey;
+			}
+			m_SortKeys.swap(m_SortScratch);
+		}
+
+		CORE_ASSERT(std::is_sorted(m_SortKeys.begin(), m_SortKeys.end()), "The radix sort left the keys out of order, or they weren't built in entry order");
 	}
 
 	std::size_t RenderQueue::AppendBatches(const SceneRecord& scene, std::uint32_t firstKeyIndex, std::uint32_t keyCount)
