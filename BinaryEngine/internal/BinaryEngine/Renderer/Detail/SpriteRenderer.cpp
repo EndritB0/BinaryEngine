@@ -20,14 +20,45 @@ namespace {
 
 	static_assert(std::uint64_t{ BinaryEngine::Detail::s_AbsoluteMaxQuads } * s_QuadVertexBytes <= std::numeric_limits<std::uint32_t>::max(), "SDL sizes GPU buffers in 32-bit bytes");
 
-	std::array<SpriteVertex, BinaryEngine::Detail::s_VerticesPerQuad> MakeQuadVertices(const BinaryEngine::Detail::SpriteCommand& command)
+	void WriteQuadVertices(SpriteVertex* quadVertices, const BinaryEngine::Detail::SpriteCommand& command)
 	{
-		return { {
-			{ command.Origin, command.UVStart, command.VertexColor },
-			{ command.Origin + command.EdgeX, { command.UVEnd.x, command.UVStart.y }, command.VertexColor },
-			{ command.Origin + command.EdgeX + command.EdgeY, command.UVEnd, command.VertexColor },
-			{ command.Origin + command.EdgeY, { command.UVStart.x, command.UVEnd.y }, command.VertexColor },
-		} };
+		const float originX{ command.Origin.x };
+		const float originY{ command.Origin.y };
+		const float edgeXEndX{ originX + command.EdgeX.x };
+		const float edgeXEndY{ originY + command.EdgeX.y };
+		const float oppositeCornerX{ edgeXEndX + command.EdgeY.x };
+		const float oppositeCornerY{ edgeXEndY + command.EdgeY.y };
+		const float edgeYEndX{ originX + command.EdgeY.x };
+		const float edgeYEndY{ originY + command.EdgeY.y };
+		const float uvStartX{ command.UVStart.x };
+		const float uvStartY{ command.UVStart.y };
+		const float uvEndX{ command.UVEnd.x };
+		const float uvEndY{ command.UVEnd.y };
+		const BinaryEngine::Color vertexColor{ command.VertexColor };
+
+		quadVertices[0].Position.x = originX;
+		quadVertices[0].Position.y = originY;
+		quadVertices[0].TextureCoordinates.x = uvStartX;
+		quadVertices[0].TextureCoordinates.y = uvStartY;
+		quadVertices[0].VertexColor = vertexColor;
+
+		quadVertices[1].Position.x = edgeXEndX;
+		quadVertices[1].Position.y = edgeXEndY;
+		quadVertices[1].TextureCoordinates.x = uvEndX;
+		quadVertices[1].TextureCoordinates.y = uvStartY;
+		quadVertices[1].VertexColor = vertexColor;
+
+		quadVertices[2].Position.x = oppositeCornerX;
+		quadVertices[2].Position.y = oppositeCornerY;
+		quadVertices[2].TextureCoordinates.x = uvEndX;
+		quadVertices[2].TextureCoordinates.y = uvEndY;
+		quadVertices[2].VertexColor = vertexColor;
+
+		quadVertices[3].Position.x = edgeYEndX;
+		quadVertices[3].Position.y = edgeYEndY;
+		quadVertices[3].TextureCoordinates.x = uvStartX;
+		quadVertices[3].TextureCoordinates.y = uvEndY;
+		quadVertices[3].VertexColor = vertexColor;
 	}
 
 	SDL_GPUSampler* CreateSampler(SDL_GPUDevice* device, BinaryEngine::TextureFilter textureFilter)
@@ -137,11 +168,10 @@ namespace BinaryEngine::Detail {
 
 	void SpriteRenderer::WriteVertices(void* destination, const std::vector<std::uint32_t>& drawOrder, std::uint32_t quadCount)
 	{
-		std::byte* writePosition{ static_cast<std::byte*>(destination) };
+		SpriteVertex* vertices{ static_cast<SpriteVertex*>(destination) };
 		for (std::uint32_t quadSlot{ 0 }; quadSlot < quadCount; quadSlot++)
 		{
-			const std::array<SpriteVertex, s_VerticesPerQuad> quadVertices{ MakeQuadVertices(m_Commands[drawOrder[quadSlot]]) };
-			std::memcpy(writePosition + static_cast<std::size_t>(quadSlot) * s_QuadVertexBytes, quadVertices.data(), s_QuadVertexBytes);
+			WriteQuadVertices(vertices + static_cast<std::size_t>(quadSlot) * s_VerticesPerQuad, m_Commands[drawOrder[quadSlot]]);
 		}
 	}
 
