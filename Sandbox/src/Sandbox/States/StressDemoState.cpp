@@ -236,8 +236,8 @@ namespace Sandbox {
 		StressSprite& sprite{ m_Sprites.emplace_back() };
 		sprite.TextureIndex = spriteIndex % s_TextureCount;
 		sprite.SpriteTransform.Position = { position.x, position.y, GetSortZ(sprite.TextureIndex) };
-		sprite.SpriteTransform.Rotation = { 0.0f, 0.0f, m_Random.Float(0.0f, 360.0f) };
-		sprite.SpriteTransform.Scale = { m_Random.Float(s_MinScale, s_MaxScale), m_Random.Float(s_MinScale, s_MaxScale), 1.0f };
+		sprite.SpriteTransform.Rotation = m_Random.Float(0.0f, 360.0f);
+		sprite.SpriteTransform.Scale = { m_Random.Float(s_MinScale, s_MaxScale), m_Random.Float(s_MinScale, s_MaxScale) };
 		sprite.Velocity = m_Random.Vector2f({ -s_MaxSpeed, -s_MaxSpeed }, { s_MaxSpeed, s_MaxSpeed });
 		sprite.SpinDegreesPerSecond = m_Random.Float(-s_MaxSpinDegreesPerSecond, s_MaxSpinDegreesPerSecond);
 	}
@@ -285,7 +285,7 @@ namespace Sandbox {
 				position.y = std::clamp(position.y, minimum.y, maximum.y);
 			}
 
-			sprite.SpriteTransform.Rotation.z += sprite.SpinDegreesPerSecond * seconds;
+			sprite.SpriteTransform.Rotation += sprite.SpinDegreesPerSecond * seconds;
 		}
 	}
 

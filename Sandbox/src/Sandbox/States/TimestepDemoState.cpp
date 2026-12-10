@@ -205,7 +205,7 @@ namespace Sandbox {
 			rowEntity.AddComponent<BinaryEngine::SpriteComponent>(characterTextureHandle, s_CharacterRegion);
 			BinaryEngine::Transform& rowTransform{ rowEntity.GetComponent<BinaryEngine::TransformComponent>().transform };
 			rowTransform.Position = { s_TrackLeft, s_RowY[rowIndex], 0.0f };
-			rowTransform.Scale = { s_SpriteScale, s_SpriteScale, 1.0f };
+			rowTransform.Scale = { s_SpriteScale, s_SpriteScale };
 
 			BinaryEngine::Entity labelEntity{ m_Scene.CreateEntity("TimestepRowLabel") };
 			labelEntity.AddComponent<BinaryEngine::TextComponent>(fontHandle, std::string{ s_RowLabels[rowIndex] }, labelSpecification);

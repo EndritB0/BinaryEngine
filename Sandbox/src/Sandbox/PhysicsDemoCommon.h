@@ -43,8 +43,8 @@ namespace Sandbox {
 
 	BinaryEngine::TextureRegion GetAtlasRegion(AtlasSquare square);
 	BinaryEngine::TextureRegion GetAtlasRegion(AtlasDisc disc);
-	BinaryEngine::Vector3f GetBoxSpriteScale(BinaryEngine::Vector2f size);
-	BinaryEngine::Vector3f GetCircleSpriteScale(float radius);
+	BinaryEngine::Vector2f GetBoxSpriteScale(BinaryEngine::Vector2f size);
+	BinaryEngine::Vector2f GetCircleSpriteScale(float radius);
 	void DrawCapsule(BinaryEngine::Renderer& renderer, BinaryEngine::Vector2f center, BinaryEngine::Vector2f size, float rotationDegrees, float sortZ, const BinaryEngine::ShapeSpecification& specification);
 	void DrawColliderOutlines(BinaryEngine::Scene& scene, BinaryEngine::Renderer& renderer);
 	void PlayHitSounds(BinaryEngine::AudioScope& audio, std::span<const BinaryEngine::ContactHitEvent> hitEvents, BinaryEngine::AssetHandle sound, BinaryEngine::AudioBusHandle bus);

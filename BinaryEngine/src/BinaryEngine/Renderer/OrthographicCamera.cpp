@@ -1,6 +1,8 @@
 #include "pch.h"
 #include "BinaryEngine/Renderer/OrthographicCamera.h"
 
+#include <glm/gtc/matrix_transform.hpp>
+
 #include "BinaryEngine/Renderer/CameraSpecification.h"
 
 namespace {

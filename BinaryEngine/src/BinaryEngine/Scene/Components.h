@@ -24,7 +24,7 @@ namespace BinaryEngine {
 	};
 
 	struct TransformComponent {
-		Transform transform{ { 0.f, 0.f, 0.f }, { 0.f, 0.f, 0.f }, { 1.f, 1.f, 1.f } };
+		Transform transform{};
 
 		TransformComponent() = default;
 		TransformComponent(const TransformComponent&) = default;

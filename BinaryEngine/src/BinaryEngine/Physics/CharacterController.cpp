@@ -52,7 +52,7 @@ namespace BinaryEngine {
 			Transform& transform{ m_Entity.GetComponent<TransformComponent>().transform };
 			transform.Position.x = position.x;
 			transform.Position.y = position.y;
-			transform.Rotation.z = 0.0f;
+			transform.Rotation = 0.0f;
 		}
 	}
 

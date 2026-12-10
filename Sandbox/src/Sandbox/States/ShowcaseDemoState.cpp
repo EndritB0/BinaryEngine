@@ -159,14 +159,14 @@ namespace Sandbox {
 		auto& playerTransform = m_PlayerEntity.GetComponent<BinaryEngine::TransformComponent>();
 		m_PlayerEntity.AddComponent<BinaryEngine::SpriteComponent>(m_CharacterTextureHandle, BinaryEngine::TextureRegion{ { 0, 0 }, { 16, 16 } });
 		m_PlayerEntity.AddComponent<BinaryEngine::AnimationComponent>(&m_IdleClip);
-		playerTransform.transform.Position = { 200.0f, 200.0f, 1.f };
+		playerTransform.transform.Position = { 200.0f, 200.0f, 1.0f };
 
 		m_AllyEntity = m_ActiveScene.CreateEntity("Ally");
 		auto& allyTransform = m_AllyEntity.GetComponent<BinaryEngine::TransformComponent>();
 		m_AllyEntity.AddComponent<BinaryEngine::SpriteComponent>(m_CharacterTextureHandle, BinaryEngine::TextureRegion{ { 0, 0 }, { 16, 16 } });
 		m_AllyEntity.AddComponent<BinaryEngine::AnimationComponent>(&m_IdleClip);
-		allyTransform.transform.Position = { 100.f, 100.f, 0.f };
-		allyTransform.transform.Scale = { 2.f, 1.f, 1.f };
+		allyTransform.transform.Position = { 100.0f, 100.0f, 0.0f };
+		allyTransform.transform.Scale = { 2.0f, 1.0f };
 
 		BinaryEngine::TextSpecification nameTagSpec{
 			.Size{ 16.0f },
@@ -298,29 +298,27 @@ namespace Sandbox {
 	{
 		BinaryEngine::Renderer& renderer{ m_Context.renderer };
 
-		const BinaryEngine::Vector3f spin{ 0.0f, 0.0f, m_ShapeAngleDegrees };
-		const BinaryEngine::Vector3f noRotation{ 0.0f, 0.0f, 0.0f };
-		const BinaryEngine::Vector3f shapeScale{ s_ShapeSize, s_ShapeSize, 1.0f };
+		constexpr BinaryEngine::Vector2f shapeScale{ s_ShapeSize, s_ShapeSize };
 
 		const BinaryEngine::ShapeSpecification filled{ .Color{ s_FilledShapeColor } };
-		renderer.DrawRectangle({ { 270.0f, 320.0f, s_ShapeZ }, spin, shapeScale }, filled);
-		renderer.DrawCircle({ { 330.0f, 320.0f, s_ShapeZ }, spin, shapeScale }, filled);
-		renderer.DrawTriangle({ { 390.0f, 320.0f, s_ShapeZ }, spin, shapeScale }, filled);
+		renderer.DrawRectangle({ .Position{ 270.0f, 320.0f, s_ShapeZ }, .Rotation{ m_ShapeAngleDegrees }, .Scale{ shapeScale } }, filled);
+		renderer.DrawCircle({ .Position{ 330.0f, 320.0f, s_ShapeZ }, .Rotation{ m_ShapeAngleDegrees }, .Scale{ shapeScale } }, filled);
+		renderer.DrawTriangle({ .Position{ 390.0f, 320.0f, s_ShapeZ }, .Rotation{ m_ShapeAngleDegrees }, .Scale{ shapeScale } }, filled);
 
 		const BinaryEngine::ShapeSpecification outlined{ .Color{ s_OutlinedShapeColor }, .OutlineThickness{ s_OutlineThickness } };
-		renderer.DrawRectangle({ { 270.0f, 270.0f, s_ShapeZ }, spin, shapeScale }, outlined);
-		renderer.DrawCircle({ { 330.0f, 270.0f, s_ShapeZ }, spin, shapeScale }, outlined);
-		renderer.DrawTriangle({ { 390.0f, 270.0f, s_ShapeZ }, spin, shapeScale }, outlined);
+		renderer.DrawRectangle({ .Position{ 270.0f, 270.0f, s_ShapeZ }, .Rotation{ m_ShapeAngleDegrees }, .Scale{ shapeScale } }, outlined);
+		renderer.DrawCircle({ .Position{ 330.0f, 270.0f, s_ShapeZ }, .Rotation{ m_ShapeAngleDegrees }, .Scale{ shapeScale } }, outlined);
+		renderer.DrawTriangle({ .Position{ 390.0f, 270.0f, s_ShapeZ }, .Rotation{ m_ShapeAngleDegrees }, .Scale{ shapeScale } }, outlined);
 
 		const float angleRadians{ glm::radians(m_ShapeAngleDegrees) };
 		const BinaryEngine::Vector2f lineCenter{ 450.0f, 295.0f };
 		const BinaryEngine::Vector2f lineOffset{ std::cos(angleRadians) * s_LineHalfLength, std::sin(angleRadians) * s_LineHalfLength };
 		renderer.DrawLine(lineCenter - lineOffset, lineCenter + lineOffset, { .Color{ s_OutlinedShapeColor }, .Thickness{ s_LineThickness }, .SortZ{ s_ShapeZ } });
 
-		renderer.DrawRectangle({ { 260.0f, 200.0f, 0.5f }, noRotation, { 50.0f, 50.0f, 1.0f } }, { .Color{ s_BelowPlayerColor } });
-		renderer.DrawCircle({ { 140.0f, 200.0f, 1.5f }, noRotation, { 50.0f, 50.0f, 1.0f } }, { .Color{ s_AbovePlayerColor } });
+		renderer.DrawRectangle({ .Position{ 260.0f, 200.0f, 0.5f }, .Scale{ 50.0f, 50.0f } }, { .Color{ s_BelowPlayerColor } });
+		renderer.DrawCircle({ .Position{ 140.0f, 200.0f, 1.5f }, .Scale{ 50.0f, 50.0f } }, { .Color{ s_AbovePlayerColor } });
 
-		const BinaryEngine::Transform hudPanel{ { m_HudPanelCenter.x, m_HudPanelCenter.y, s_HudPanelZ }, noRotation, { m_HudPanelSize.x, m_HudPanelSize.y, 1.0f } };
+		const BinaryEngine::Transform hudPanel{ .Position{ m_HudPanelCenter.x, m_HudPanelCenter.y, s_HudPanelZ }, .Scale{ m_HudPanelSize.x, m_HudPanelSize.y } };
 		renderer.DrawRectangle(hudPanel, { .Color{ s_HudPanelColor }, .Space{ BinaryEngine::RenderSpace::Screen } });
 		renderer.DrawRectangle(hudPanel, { .Color{ s_HudBorderColor }, .OutlineThickness{ 1.0f }, .Space{ BinaryEngine::RenderSpace::Screen } });
 	}
@@ -336,8 +334,6 @@ namespace Sandbox {
 		}
 
 		BinaryEngine::Renderer& renderer{ m_Context.renderer };
-		const BinaryEngine::Vector3f noRotation{ 0.0f, 0.0f, 0.0f };
-		const BinaryEngine::Vector3f unitScale{ 1.0f, 1.0f, 1.0f };
 		const BinaryEngine::TextSpecification labelSpecification{ .Size{ s_UiTextSize }, .FillColor{ s_UiTextColor }, .Space{ BinaryEngine::RenderSpace::Screen } };
 		const float screenWidth{ m_Camera.GetScreenViewSize().x };
 
@@ -346,9 +342,9 @@ namespace Sandbox {
 			const BinaryEngine::Vector2f topLeft{ GetButtonTopLeft(buttonIndex, screenWidth) };
 			const float centerY{ topLeft.y + s_ButtonHeight * 0.5f };
 
-			renderer.DrawNineSlice(*atlas, { { topLeft.x + s_ButtonWidth * 0.5f, centerY, s_UiPanelZ }, noRotation, unitScale }, s_PanelRegion, { .Size{ s_ButtonWidth, s_ButtonHeight }, .Borders{ s_PanelBorders } }, { .Tint{ GetButtonTint(buttonIndex) }, .Space{ BinaryEngine::RenderSpace::Screen } });
-			renderer.DrawSprite(*characterTexture, { { topLeft.x + s_ButtonIconCenterX, centerY, s_UiIconZ }, noRotation, unitScale }, s_IconRegion, { .Space{ BinaryEngine::RenderSpace::Screen } });
-			renderer.DrawText(*font, s_ButtonLabels[buttonIndex], { { topLeft.x + s_ButtonLabelLeft, centerY + m_UiTextBaselineOffset, s_UiTextZ }, noRotation, unitScale }, labelSpecification);
+			renderer.DrawNineSlice(*atlas, { .Position{ topLeft.x + s_ButtonWidth * 0.5f, centerY, s_UiPanelZ } }, s_PanelRegion, { .Size{ s_ButtonWidth, s_ButtonHeight }, .Borders{ s_PanelBorders } }, { .Tint{ GetButtonTint(buttonIndex) }, .Space{ BinaryEngine::RenderSpace::Screen } });
+			renderer.DrawSprite(*characterTexture, { .Position{ topLeft.x + s_ButtonIconCenterX, centerY, s_UiIconZ } }, s_IconRegion, { .Space{ BinaryEngine::RenderSpace::Screen } });
+			renderer.DrawText(*font, s_ButtonLabels[buttonIndex], { .Position{ topLeft.x + s_ButtonLabelLeft, centerY + m_UiTextBaselineOffset, s_UiTextZ } }, labelSpecification);
 		}
 	}
 
@@ -363,22 +359,20 @@ namespace Sandbox {
 		}
 
 		BinaryEngine::Renderer& renderer{ m_Context.renderer };
-		const BinaryEngine::Vector3f noRotation{ 0.0f, 0.0f, 0.0f };
-		const BinaryEngine::Vector3f unitScale{ 1.0f, 1.0f, 1.0f };
 		const BinaryEngine::TextSpecification labelSpecification{ .Size{ s_UiTextSize }, .FillColor{ s_UiTextColor }, .Space{ BinaryEngine::RenderSpace::Screen } };
 		const BinaryEngine::Vector2f topLeft{ GetListTopLeft(m_Camera.GetScreenViewSize().x) };
 		const BinaryEngine::Vector2f insideTopLeft{ topLeft + s_ListBorder };
 		const float insideWidth{ s_ListWidth - 2.0f * s_ListBorder };
 		const float rowsTop{ insideTopLeft.y + s_ListTitleHeight };
 
-		renderer.DrawNineSlice(*atlas, { { topLeft.x + s_ListWidth * 0.5f, topLeft.y + s_ListHeight * 0.5f, s_UiPanelZ }, noRotation, unitScale }, s_PanelRegion, { .Size{ s_ListWidth, s_ListHeight }, .Borders{ s_PanelBorders } }, { .Tint{ s_ButtonIdleTint }, .Space{ BinaryEngine::RenderSpace::Screen } });
+		renderer.DrawNineSlice(*atlas, { .Position{ topLeft.x + s_ListWidth * 0.5f, topLeft.y + s_ListHeight * 0.5f, s_UiPanelZ } }, s_PanelRegion, { .Size{ s_ListWidth, s_ListHeight }, .Borders{ s_PanelBorders } }, { .Tint{ s_ButtonIdleTint }, .Space{ BinaryEngine::RenderSpace::Screen } });
 
 		if (m_ClipsEnabled)
 		{
 			renderer.PushClipRectangle(insideTopLeft, { insideWidth, s_ListHeight - 2.0f * s_ListBorder });
 		}
 
-		renderer.DrawText(*font, s_ListTitle, { { insideTopLeft.x + s_ListTitleLeft, insideTopLeft.y + s_ListTitleHeight * 0.5f + m_UiTextBaselineOffset, s_UiTextZ }, noRotation, unitScale }, labelSpecification);
+		renderer.DrawText(*font, s_ListTitle, { .Position{ insideTopLeft.x + s_ListTitleLeft, insideTopLeft.y + s_ListTitleHeight * 0.5f + m_UiTextBaselineOffset, s_UiTextZ } }, labelSpecification);
 
 		if (m_ClipsEnabled)
 		{
@@ -388,8 +382,8 @@ namespace Sandbox {
 		for (std::size_t rowIndex{ 0 }; rowIndex < s_ListRowLabels.size(); rowIndex++)
 		{
 			const float rowCenterY{ rowsTop + s_ListRowHeight * (static_cast<float>(rowIndex) + 0.5f) - m_ListScroll };
-			renderer.DrawSprite(*characterTexture, { { insideTopLeft.x + s_ListRowIconCenterX, rowCenterY, s_UiIconZ }, noRotation, unitScale }, s_IconRegion, { .Space{ BinaryEngine::RenderSpace::Screen } });
-			renderer.DrawText(*font, s_ListRowLabels[rowIndex], { { insideTopLeft.x + s_ListRowLabelLeft, rowCenterY + m_UiTextBaselineOffset, s_UiTextZ }, noRotation, unitScale }, labelSpecification);
+			renderer.DrawSprite(*characterTexture, { .Position{ insideTopLeft.x + s_ListRowIconCenterX, rowCenterY, s_UiIconZ } }, s_IconRegion, { .Space{ BinaryEngine::RenderSpace::Screen } });
+			renderer.DrawText(*font, s_ListRowLabels[rowIndex], { .Position{ insideTopLeft.x + s_ListRowLabelLeft, rowCenterY + m_UiTextBaselineOffset, s_UiTextZ } }, labelSpecification);
 		}
 
 		if (m_ClipsEnabled)

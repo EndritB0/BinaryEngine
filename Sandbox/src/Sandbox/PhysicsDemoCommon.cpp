@@ -64,15 +64,15 @@ namespace Sandbox {
 		return BinaryEngine::TextureRegion{ { static_cast<int>(disc) * s_AtlasDiscStride, s_AtlasDiscTop }, { s_AtlasDiscSize, s_AtlasDiscSize } };
 	}
 
-	BinaryEngine::Vector3f GetBoxSpriteScale(BinaryEngine::Vector2f size)
+	BinaryEngine::Vector2f GetBoxSpriteScale(BinaryEngine::Vector2f size)
 	{
-		return { size.x / static_cast<float>(s_AtlasSquareSize), size.y / static_cast<float>(s_AtlasSquareSize), 1.0f };
+		return { size.x / static_cast<float>(s_AtlasSquareSize), size.y / static_cast<float>(s_AtlasSquareSize) };
 	}
 
-	BinaryEngine::Vector3f GetCircleSpriteScale(float radius)
+	BinaryEngine::Vector2f GetCircleSpriteScale(float radius)
 	{
 		const float scale{ radius * 2.0f / static_cast<float>(s_AtlasDiscSize) };
-		return { scale, scale, 1.0f };
+		return { scale, scale };
 	}
 
 	void DrawCapsule(BinaryEngine::Renderer& renderer, BinaryEngine::Vector2f center, BinaryEngine::Vector2f size, float rotationDegrees, float sortZ, const BinaryEngine::ShapeSpecification& specification)
@@ -84,14 +84,14 @@ namespace Sandbox {
 		const BinaryEngine::Vector2f axis{ std::cos(axisRadians), std::sin(axisRadians) };
 		const BinaryEngine::Vector2f firstCenter{ center - axis * centerDistance };
 		const BinaryEngine::Vector2f secondCenter{ center + axis * centerDistance };
-		const BinaryEngine::Vector3f circleScale{ radius * 2.0f, radius * 2.0f, 1.0f };
+		const BinaryEngine::Vector2f circleScale{ radius * 2.0f, radius * 2.0f };
 
-		renderer.DrawCircle(BinaryEngine::Transform{ { firstCenter.x, firstCenter.y, sortZ }, { 0.0f, 0.0f, 0.0f }, circleScale }, specification);
-		renderer.DrawCircle(BinaryEngine::Transform{ { secondCenter.x, secondCenter.y, sortZ }, { 0.0f, 0.0f, 0.0f }, circleScale }, specification);
+		renderer.DrawCircle(BinaryEngine::Transform{ .Position{ firstCenter.x, firstCenter.y, sortZ }, .Scale{ circleScale } }, specification);
+		renderer.DrawCircle(BinaryEngine::Transform{ .Position{ secondCenter.x, secondCenter.y, sortZ }, .Scale{ circleScale } }, specification);
 
 		if (specification.OutlineThickness <= 0.0f)
 		{
-			const BinaryEngine::Transform middle{ { center.x, center.y, sortZ }, { 0.0f, 0.0f, axisDegrees }, { centerDistance * 2.0f, radius * 2.0f, 1.0f } };
+			const BinaryEngine::Transform middle{ .Position{ center.x, center.y, sortZ }, .Rotation{ axisDegrees }, .Scale{ centerDistance * 2.0f, radius * 2.0f } };
 			renderer.DrawRectangle(middle, specification);
 			return;
 		}
@@ -114,7 +114,7 @@ namespace Sandbox {
 
 			const BinaryEngine::Vector2f center{ body.GetPosition() };
 			const BinaryEngine::Vector2f size{ collider.Specification.Size };
-			const BinaryEngine::Transform outline{ { center.x, center.y, s_OutlineZ }, { 0.0f, 0.0f, body.GetRotation() }, { size.x, size.y, 1.0f } };
+			const BinaryEngine::Transform outline{ .Position{ center.x, center.y, s_OutlineZ }, .Rotation{ body.GetRotation() }, .Scale{ size.x, size.y } };
 			renderer.DrawRectangle(outline, { .Color{ GetOutlineColor(collider.Specification.Collider) }, .OutlineThickness{ s_OutlineThickness } });
 		});
 
@@ -128,7 +128,7 @@ namespace Sandbox {
 			const BinaryEngine::Vector2f center{ body.GetPosition() };
 			const float radius{ collider.Specification.Radius };
 			const BinaryEngine::Color color{ GetOutlineColor(collider.Specification.Collider) };
-			const BinaryEngine::Transform outline{ { center.x, center.y, s_OutlineZ }, { 0.0f, 0.0f, 0.0f }, { radius * 2.0f, radius * 2.0f, 1.0f } };
+			const BinaryEngine::Transform outline{ .Position{ center.x, center.y, s_OutlineZ }, .Scale{ radius * 2.0f, radius * 2.0f } };
 			renderer.DrawCircle(outline, { .Color{ color }, .OutlineThickness{ s_OutlineThickness } });
 
 			const float radians{ glm::radians(body.GetRotation()) };

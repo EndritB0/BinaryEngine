@@ -271,7 +271,7 @@ namespace Sandbox {
 		BinaryEngine::Entity block{ m_Scene.CreateEntity(std::string{ name }) };
 		BinaryEngine::Transform& transform{ block.GetComponent<BinaryEngine::TransformComponent>().transform };
 		transform.Position = { center.x, center.y, s_BlockZ };
-		transform.Rotation.z = rotationDegrees;
+		transform.Rotation = rotationDegrees;
 		transform.Scale = GetBoxSpriteScale(size);
 		block.AddComponent<BinaryEngine::SpriteComponent>(m_AtlasHandle, GetAtlasRegion(square));
 		block.AddComponent<BinaryEngine::RigidBodyComponent>(BinaryEngine::RigidBodySpecification{ .Type{ BinaryEngine::BodyType::Static } });
@@ -351,7 +351,7 @@ namespace Sandbox {
 		m_PlayerEntity = m_Scene.CreateEntity("Player");
 		BinaryEngine::Transform& transform{ m_PlayerEntity.GetComponent<BinaryEngine::TransformComponent>().transform };
 		transform.Position = { s_PlayerStart.x, s_PlayerStart.y, s_CharacterZ };
-		transform.Scale = { s_PlayerScale, s_PlayerScale, 1.0f };
+		transform.Scale = { s_PlayerScale, s_PlayerScale };
 		m_PlayerEntity.AddComponent<BinaryEngine::SpriteComponent>(m_CharacterHandle, m_IdleClip.Frames.front());
 		m_PlayerEntity.AddComponent<BinaryEngine::AnimationComponent>(&m_IdleClip);
 		m_PlayerEntity.AddComponent<BinaryEngine::CharacterControllerComponent>(BinaryEngine::CharacterControllerSpecification{ .Capsule{ .Size{ s_PlayerCapsuleSize }, .Offset{ s_PlayerCapsuleOffset } }, .MaxPushForce{ s_PlayerPushForce }, .Mass{ s_PlayerMass } });
@@ -362,7 +362,7 @@ namespace Sandbox {
 		BinaryEngine::Entity zombie{ m_Scene.CreateEntity("Zombie") };
 		BinaryEngine::Transform& transform{ zombie.GetComponent<BinaryEngine::TransformComponent>().transform };
 		transform.Position = { start.x, start.y, s_CharacterZ };
-		transform.Scale = { s_ZombieScale, s_ZombieScale, 1.0f };
+		transform.Scale = { s_ZombieScale, s_ZombieScale };
 		zombie.AddComponent<BinaryEngine::SpriteComponent>(m_CharacterHandle, m_IdleClip.Frames.front());
 		zombie.AddComponent<BinaryEngine::AnimationComponent>(&m_IdleClip);
 		zombie.AddComponent<BinaryEngine::CharacterControllerComponent>(BinaryEngine::CharacterControllerSpecification{ .Capsule{ .Size{ s_ZombieCapsuleSize }, .Offset{ s_ZombieCapsuleOffset } }, .IsSoft{ true } });

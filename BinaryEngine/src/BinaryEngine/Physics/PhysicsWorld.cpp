@@ -730,7 +730,7 @@ namespace BinaryEngine {
 			Transform& transform{ transformComponent.transform };
 			transform.Position.x = position.x;
 			transform.Position.y = position.y;
-			transform.Rotation.z = previousPose.RotationDegrees + rotationChange * interpolationAlpha;
+			transform.Rotation = previousPose.RotationDegrees + rotationChange * interpolationAlpha;
 		});
 	}
 
@@ -880,7 +880,7 @@ namespace BinaryEngine {
 		}
 
 		const Transform& transform{ transformComponent->transform };
-		const Detail::PhysicsPose creationPose{ Vector2f{ transform.Position.x, transform.Position.y }, transform.Rotation.z };
+		const Detail::PhysicsPose creationPose{ Vector2f{ transform.Position.x, transform.Position.y }, transform.Rotation };
 		if (!Detail::IsFiniteVector(creationPose.Position) || !std::isfinite(creationPose.RotationDegrees))
 		{
 			CORE_ERROR("[Physics] '{}' ({}) has a TransformComponent that isn't finite (position ({}, {}), rotation {}), so it gets no body", GetEntityName(registry, entity), entity, creationPose.Position.x, creationPose.Position.y, creationPose.RotationDegrees);

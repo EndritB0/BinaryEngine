@@ -309,7 +309,7 @@ namespace Sandbox {
 		const BinaryEngine::Vector2f ghostCenter{ cuePosition + translation * hit->Fraction };
 		const BinaryEngine::LineSpecification guideLine{ .Color{ s_AimGuideColor }, .Thickness{ s_AimGuideThickness }, .SortZ{ s_AimGuideZ } };
 		renderer.DrawLine(cuePosition, ghostCenter, guideLine);
-		renderer.DrawCircle(BinaryEngine::Transform{ { ghostCenter.x, ghostCenter.y, s_AimGuideZ }, { 0.0f, 0.0f, 0.0f }, { s_PuckRadius * 2.0f, s_PuckRadius * 2.0f, 1.0f } }, { .Color{ s_AimGuideColor }, .OutlineThickness{ s_AimGuideThickness } });
+		renderer.DrawCircle(BinaryEngine::Transform{ .Position{ ghostCenter.x, ghostCenter.y, s_AimGuideZ }, .Scale{ s_PuckRadius * 2.0f, s_PuckRadius * 2.0f } }, { .Color{ s_AimGuideColor }, .OutlineThickness{ s_AimGuideThickness } });
 
 		const bool isPuck{ std::find(m_PuckEntities.begin(), m_PuckEntities.end(), hit->Entity) != m_PuckEntities.end() };
 		if (isPuck)

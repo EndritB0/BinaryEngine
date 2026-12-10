@@ -38,7 +38,7 @@ namespace Sandbox {
 		};
 
 		struct StressSprite {
-			BinaryEngine::Transform SpriteTransform{ { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 1.0f, 1.0f, 1.0f } };
+			BinaryEngine::Transform SpriteTransform{};
 			BinaryEngine::Vector2f Velocity{ 0.0f, 0.0f };
 			float SpinDegreesPerSecond{ 0.0f };
 			std::size_t TextureIndex{ 0 };

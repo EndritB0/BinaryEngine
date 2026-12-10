@@ -1,6 +1,8 @@
 #include "pch.h"
 #include "BinaryEngine/Renderer/Renderer.h"
 
+#include <glm/gtc/matrix_transform.hpp>
+
 #include "BinaryEngine/Core/Transform.h"
 #include "BinaryEngine/Renderer/Detail/BatchRenderer.h"
 #include "BinaryEngine/Renderer/Detail/BatchRendererType.h"
@@ -120,24 +122,9 @@ namespace {
 		};
 	}
 
-	AffineTransform2D ToAffineTransform2DFromMatrix(const BinaryEngine::Transform& transform)
-	{
-		const glm::mat4 modelMatrix{ transform.GetModelMatrix() };
-		return {
-			.AxisX{ modelMatrix[0].x, modelMatrix[0].y },
-			.AxisY{ modelMatrix[1].x, modelMatrix[1].y },
-			.Translation{ modelMatrix[3].x, modelMatrix[3].y },
-		};
-	}
-
 	AffineTransform2D ToAffineTransform2D(const BinaryEngine::Transform& transform)
 	{
-		if (transform.Rotation.x != 0.0f || transform.Rotation.y != 0.0f)
-		{
-			return ToAffineTransform2DFromMatrix(transform);
-		}
-
-		const float rotationRadians{ glm::radians(transform.Rotation.z) };
+		const float rotationRadians{ glm::radians(transform.Rotation) };
 		const float cosine{ std::cos(rotationRadians) };
 		const float sine{ std::sin(rotationRadians) };
 		return {

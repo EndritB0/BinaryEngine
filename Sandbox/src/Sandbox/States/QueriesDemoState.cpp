@@ -131,7 +131,7 @@ namespace Sandbox {
 
 		void DrawCastHit(BinaryEngine::Renderer& renderer, const BinaryEngine::CastHit& hit)
 		{
-			renderer.DrawCircle(BinaryEngine::Transform{ { hit.Point.x, hit.Point.y, s_QueryZ }, { 0.0f, 0.0f, 0.0f }, { s_HitDotSize, s_HitDotSize, 1.0f } }, { .Color{ s_HitColor } });
+			renderer.DrawCircle(BinaryEngine::Transform{ .Position{ hit.Point.x, hit.Point.y, s_QueryZ }, .Scale{ s_HitDotSize, s_HitDotSize } }, { .Color{ s_HitColor } });
 			renderer.DrawLine(hit.Point, hit.Point + hit.Normal * s_NormalLength, { .Color{ s_NormalColor }, .Thickness{ s_QueryLineThickness }, .SortZ{ s_QueryZ } });
 		}
 
@@ -147,7 +147,7 @@ namespace Sandbox {
 				return;
 			}
 
-			const BinaryEngine::Transform transform{ { center.x, center.y, s_QueryZ }, { 0.0f, 0.0f, shape.GetRotation() }, { size.x, size.y, 1.0f } };
+			const BinaryEngine::Transform transform{ .Position{ center.x, center.y, s_QueryZ }, .Rotation{ shape.GetRotation() }, .Scale{ size.x, size.y } };
 			if (shape.GetType() == BinaryEngine::QueryShapeType::Box)
 			{
 				renderer.DrawRectangle(transform, outline);
@@ -223,7 +223,7 @@ namespace Sandbox {
 		UpdateHud(queryResult);
 		m_Scene.OnRender(renderer, m_Context.assetManager);
 		DrawCapsuleBodies(renderer);
-		renderer.DrawRectangle(BinaryEngine::Transform{ { s_TriggerZoneCenter.x, s_TriggerZoneCenter.y, s_TriggerZoneZ }, { 0.0f, 0.0f, 0.0f }, { s_TriggerZoneSize.x, s_TriggerZoneSize.y, 1.0f } }, { .Color{ s_TriggerZoneColor } });
+		renderer.DrawRectangle(BinaryEngine::Transform{ .Position{ s_TriggerZoneCenter.x, s_TriggerZoneCenter.y, s_TriggerZoneZ }, .Scale{ s_TriggerZoneSize.x, s_TriggerZoneSize.y } }, { .Color{ s_TriggerZoneColor } });
 		if (m_ShowOutlines)
 		{
 			DrawColliderOutlines(m_Scene, renderer);
@@ -385,7 +385,7 @@ namespace Sandbox {
 		BinaryEngine::Entity entity{ m_Scene.CreateEntity(std::string{ name }) };
 		BinaryEngine::Transform& transform{ entity.GetComponent<BinaryEngine::TransformComponent>().transform };
 		transform.Position = { position.x, position.y, s_BodyZ };
-		transform.Rotation.z = rotationDegrees;
+		transform.Rotation = rotationDegrees;
 		transform.Scale = GetBoxSpriteScale(size);
 
 		entity.AddComponent<BinaryEngine::SpriteComponent>(m_AtlasHandle, GetAtlasRegion(square));
@@ -452,7 +452,7 @@ namespace Sandbox {
 	std::string QueriesDemoState::RunQuery(BinaryEngine::Renderer& renderer)
 	{
 		const BinaryEngine::Vector2f cursor{ GetCursorWorldPosition() };
-		renderer.DrawCircle(BinaryEngine::Transform{ { m_EyePosition.x, m_EyePosition.y, s_QueryZ }, { 0.0f, 0.0f, 0.0f }, { s_EyeSize, s_EyeSize, 1.0f } }, { .Color{ s_EyeColor } });
+		renderer.DrawCircle(BinaryEngine::Transform{ .Position{ m_EyePosition.x, m_EyePosition.y, s_QueryZ }, .Scale{ s_EyeSize, s_EyeSize } }, { .Color{ s_EyeColor } });
 
 		switch (m_Mode)
 		{
@@ -489,10 +489,10 @@ namespace Sandbox {
 		for (std::size_t hitIndex{ 0 }; hitIndex < hitCount; hitIndex++)
 		{
 			const BinaryEngine::Vector2f point{ m_RayHits[hitIndex].Point };
-			renderer.DrawCircle(BinaryEngine::Transform{ { point.x, point.y, s_QueryZ }, { 0.0f, 0.0f, 0.0f }, { s_HitDotSize, s_HitDotSize, 1.0f } }, { .Color{ s_HitColor } });
+			renderer.DrawCircle(BinaryEngine::Transform{ .Position{ point.x, point.y, s_QueryZ }, .Scale{ s_HitDotSize, s_HitDotSize } }, { .Color{ s_HitColor } });
 			if (font)
 			{
-				const BinaryEngine::Transform labelTransform{ { point.x, point.y + s_MarkerLabelOffset, s_QueryZ }, { 0.0f, 0.0f, 0.0f }, { 1.0f, 1.0f, 1.0f } };
+				const BinaryEngine::Transform labelTransform{ .Position{ point.x, point.y + s_MarkerLabelOffset, s_QueryZ } };
 				renderer.DrawText(*font, std::to_string(hitIndex + 1), labelTransform, { .Size{ s_MarkerTextSize }, .FillColor{ BinaryEngine::Color::White }, .Alignment{ BinaryEngine::TextAlignment::Center } });
 			}
 		}
@@ -538,7 +538,7 @@ namespace Sandbox {
 	{
 		m_Scene.GetAllEntitiesWith<BinaryEngine::TransformComponent, BinaryEngine::CapsuleColliderComponent>().each([&renderer](const BinaryEngine::TransformComponent& transformComponent, const BinaryEngine::CapsuleColliderComponent& collider) {
 			const BinaryEngine::Transform& transform{ transformComponent.transform };
-			DrawCapsule(renderer, { transform.Position.x, transform.Position.y }, collider.Specification.Size, transform.Rotation.z, transform.Position.z, { .Color{ s_CapsuleColor } });
+			DrawCapsule(renderer, { transform.Position.x, transform.Position.y }, collider.Specification.Size, transform.Rotation, transform.Position.z, { .Color{ s_CapsuleColor } });
 		});
 	}
 
@@ -557,13 +557,13 @@ namespace Sandbox {
 		if (entity.HasComponent<BinaryEngine::BoxColliderComponent>())
 		{
 			const BinaryEngine::Vector2f size{ entity.GetComponent<BinaryEngine::BoxColliderComponent>().Specification.Size };
-			renderer.DrawRectangle(BinaryEngine::Transform{ { center.x, center.y, s_HighlightZ }, { 0.0f, 0.0f, rotation }, { size.x, size.y, 1.0f } }, highlight);
+			renderer.DrawRectangle(BinaryEngine::Transform{ .Position{ center.x, center.y, s_HighlightZ }, .Rotation{ rotation }, .Scale{ size.x, size.y } }, highlight);
 		}
 
 		if (entity.HasComponent<BinaryEngine::CircleColliderComponent>())
 		{
 			const float diameter{ entity.GetComponent<BinaryEngine::CircleColliderComponent>().Specification.Radius * 2.0f };
-			renderer.DrawCircle(BinaryEngine::Transform{ { center.x, center.y, s_HighlightZ }, { 0.0f, 0.0f, 0.0f }, { diameter, diameter, 1.0f } }, highlight);
+			renderer.DrawCircle(BinaryEngine::Transform{ .Position{ center.x, center.y, s_HighlightZ }, .Scale{ diameter, diameter } }, highlight);
 		}
 
 		if (entity.HasComponent<BinaryEngine::CapsuleColliderComponent>())
