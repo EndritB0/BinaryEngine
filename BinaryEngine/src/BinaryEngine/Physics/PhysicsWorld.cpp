@@ -9,6 +9,7 @@
 #include "BinaryEngine/Physics/Detail/PhysicsConversions.h"
 #include "BinaryEngine/Physics/PhysicsBody.h"
 #include "BinaryEngine/Scene/Components.h"
+#include "BinaryEngine/Scene/Detail/SceneHierarchy.h"
 #include "BinaryEngine/Scene/Scene.h"
 
 namespace {
@@ -872,6 +873,12 @@ namespace BinaryEngine {
 			return;
 		}
 
+		if (Detail::FindParent(registry, entity) != entt::null)
+		{
+			CORE_ERROR("[Physics] '{}' ({}) has a parent, so its RigidBodyComponent gets no body. A physics body must be a root", GetEntityName(registry, entity), entity);
+			return;
+		}
+
 		const TransformComponent* transformComponent{ registry.try_get<TransformComponent>(entity) };
 		if (!transformComponent)
 		{
@@ -932,6 +939,12 @@ namespace BinaryEngine {
 		if (registry.all_of<Detail::RigidBodyState>(entity))
 		{
 			CORE_ERROR("[Physics] '{}' ({}) has a RigidBodyComponent, so its CharacterControllerComponent gets no controller. A controller owns its own body", GetEntityName(registry, entity), entity);
+			return;
+		}
+
+		if (Detail::FindParent(registry, entity) != entt::null)
+		{
+			CORE_ERROR("[Physics] '{}' ({}) has a parent, so its CharacterControllerComponent gets no controller. A character controller must be a root", GetEntityName(registry, entity), entity);
 			return;
 		}
 

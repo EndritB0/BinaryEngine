@@ -8,6 +8,7 @@
 #include "BinaryEngine/Renderer/Font.h"
 #include "BinaryEngine/Renderer/Renderer.h"
 #include "BinaryEngine/Scene/Components.h"
+#include "BinaryEngine/Scene/Detail/SceneHierarchy.h"
 #include "BinaryEngine/Scene/Entity.h"
 
 namespace BinaryEngine {
@@ -45,7 +46,7 @@ namespace BinaryEngine {
 			return;
 		}
 
-		m_Registry.destroy(entityHandle);
+		Detail::DestroySubtree(m_Registry, entityHandle);
 	}
 
 	void Scene::OnFixedUpdate(TimeStep fixedStep)
@@ -97,6 +98,7 @@ namespace BinaryEngine {
 		});
 
 		m_PhysicsWorld->Interpolate(m_Registry, interpolationAlpha);
+		Detail::PropagateTransforms(m_Registry);
 	}
 
 	void Scene::OnRender(Renderer& renderer, AssetManager& assetManager)
@@ -181,6 +183,55 @@ namespace BinaryEngine {
 	CharacterController Scene::GetCharacterController(Entity entity)
 	{
 		return m_PhysicsWorld->FindCharacterController(m_Registry, entity);
+	}
+
+	bool Scene::SetEntityParent(Entity child, Entity parent)
+	{
+		const entt::entity childHandle{ child };
+		const entt::entity parentHandle{ parent };
+		if (!child.IsValid() || child != Entity{ childHandle, this } || !parent.IsValid() || parent != Entity{ parentHandle, this })
+		{
+			CORE_WARN("[Scene] Can't parent {} to {}: one of them was destroyed, or belongs to another scene", childHandle, parentHandle);
+			return false;
+		}
+
+		if (Detail::FindParent(m_Registry, childHandle) == parentHandle)
+		{
+			return true;
+		}
+
+		const TransformComponent* childTransform{ m_Registry.try_get<TransformComponent>(childHandle) };
+		const TransformComponent* parentTransform{ m_Registry.try_get<TransformComponent>(parentHandle) };
+		if (!childTransform || !parentTransform)
+		{
+			CORE_ERROR("[Scene] Can't parent {} to {}: both need a TransformComponent", childHandle, parentHandle);
+			return false;
+		}
+
+		if (Detail::IsInSubtree(m_Registry, parentHandle, childHandle))
+		{
+			CORE_ERROR("[Scene] Can't parent {} to {}: the parent is the entity itself or one of its descendants", childHandle, parentHandle);
+			return false;
+		}
+
+		if (m_Registry.any_of<RigidBodyComponent, CharacterControllerComponent>(childHandle))
+		{
+			CORE_ERROR("[Scene] Can't parent {}: it has a RigidBodyComponent or a CharacterControllerComponent, and physics bodies must be roots", childHandle);
+			return false;
+		}
+
+		const Transform& parentWorldTransform{ parentTransform->transform };
+		if (parentWorldTransform.Scale.x == 0.0f || parentWorldTransform.Scale.y == 0.0f)
+		{
+			CORE_ERROR("[Scene] Can't parent {} to {}: the parent's world scale ({}, {}) has a zero axis, so the child's local pose can't be computed", childHandle, parentHandle, parentWorldTransform.Scale.x, parentWorldTransform.Scale.y);
+			return false;
+		}
+
+		Detail::UnlinkFromParent(m_Registry, childHandle);
+		const Transform localTransform{ Detail::ComputeLocalTransform(childTransform->transform, parentWorldTransform) };
+		Detail::LinkToParent(m_Registry, childHandle, parentHandle);
+		m_Registry.emplace_or_replace<LocalTransformComponent>(childHandle, localTransform);
+		return true;
 	}
 
 }

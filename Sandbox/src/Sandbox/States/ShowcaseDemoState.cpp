@@ -176,6 +176,8 @@ namespace Sandbox {
 		};
 		m_NameTagEntity = m_ActiveScene.CreateEntity("PlayerNameTag");
 		m_NameTagEntity.AddComponent<BinaryEngine::TextComponent>(m_FontHandle, "Player", nameTagSpec);
+		m_NameTagEntity.SetParent(m_PlayerEntity);
+		m_NameTagEntity.GetComponent<BinaryEngine::LocalTransformComponent>().Transform.Position = { 0.0f, 14.0f, 4.0f };
 
 		BinaryEngine::TextSpecification hudSpec{
 			.Size{ s_HudTextSize },
@@ -252,9 +254,6 @@ namespace Sandbox {
 		}
 
 		m_Camera.SetPosition({ playerTransform.Position.x, playerTransform.Position.y, 1 });
-
-		auto& nameTagTransform = m_NameTagEntity.GetComponent<BinaryEngine::TransformComponent>().transform;
-		nameTagTransform.Position = { playerTransform.Position.x, playerTransform.Position.y + 14.0f, 5.0f };
 
 		auto& playerAnimation = m_PlayerEntity.GetComponent<BinaryEngine::AnimationComponent>();
 		const bool isPlayingOneShot{ playerAnimation.CurrentClip == &m_WaveClip && !playerAnimation.Finished };

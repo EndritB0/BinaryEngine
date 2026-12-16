@@ -48,7 +48,9 @@ namespace BinaryEngine {
 
 	private:
 		friend class Entity;
+		bool SetEntityParent(Entity child, Entity parent);
 
+	private:
 		std::unique_ptr<PhysicsWorld> m_PhysicsWorld;
 		entt::registry m_Registry;
 	};

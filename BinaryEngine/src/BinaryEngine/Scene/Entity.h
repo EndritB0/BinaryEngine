@@ -57,6 +57,11 @@ namespace BinaryEngine {
 			return m_Scene != nullptr && m_Handle != entt::null && m_Scene->m_Registry.valid(m_Handle);
 		}
 
+		bool SetParent(Entity parent)
+		{
+			return m_Scene != nullptr && m_Scene->SetEntityParent(*this, parent);
+		}
+
 		operator bool() const { return m_Handle != entt::null; }
 		operator entt::entity() const { return m_Handle; }
 

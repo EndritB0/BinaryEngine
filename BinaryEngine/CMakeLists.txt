@@ -122,6 +122,8 @@ set(BINARYENGINE_SOURCES
     "internal/BinaryEngine/Renderer/Detail/ShapeRenderer.h"
     "internal/BinaryEngine/Renderer/Detail/SpriteRenderer.cpp"
     "internal/BinaryEngine/Renderer/Detail/SpriteRenderer.h"
+    "internal/BinaryEngine/Scene/Detail/SceneHierarchy.cpp"
+    "internal/BinaryEngine/Scene/Detail/SceneHierarchy.h"
 )
 
 set(BASE_OUTPUT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/bin")

@@ -32,6 +32,15 @@ namespace BinaryEngine {
 			transform(initialTransform) {}
 	};
 
+	struct LocalTransformComponent {
+		BinaryEngine::Transform Transform{};
+
+		LocalTransformComponent() = default;
+		LocalTransformComponent(const LocalTransformComponent&) = default;
+		LocalTransformComponent(const BinaryEngine::Transform& transform) :
+			Transform(transform) {}
+	};
+
 	struct SpriteComponent {
 		AssetHandle TextureHandle{};
 		TextureRegion Region{};
