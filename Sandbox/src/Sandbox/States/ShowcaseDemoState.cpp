@@ -21,7 +21,7 @@ namespace Sandbox {
 
 	namespace {
 
-		constexpr std::string_view s_HudText{ "Binary Engine\nWASD to move, scroll to zoom\nWalk over the red square, under the green circle\nMouse: hover and click the buttons, wheel over the list" };
+		constexpr std::string_view s_HudText{ "Binary Engine\nWASD to move, scroll to zoom\nWalk over the red square, under the green circle\nMouse: hover and click the buttons, wheel over the list\nT: stretch the sun" };
 		constexpr float s_HudTextSize{ 16.0f };
 		constexpr float s_HudTextLeft{ 8.0f };
 		constexpr float s_HudTextBaseline{ 20.0f };
@@ -86,6 +86,16 @@ namespace Sandbox {
 		constexpr std::string_view s_ListTitle{ "Scroll list" };
 		constexpr std::array<std::string_view, 12> s_ListRowLabels{ "Row 1", "Row 2", "Row 3", "Row 4", "Row 5", "Row 6", "Row 7", "Row 8", "Row 9", "Row 10", "Row 11", "Row 12" };
 		constexpr float s_ListMaxScroll{ s_ListRowHeight * static_cast<float>(s_ListRowLabels.size()) - (s_ListHeight - 2.0f * s_ListBorder - s_ListTitleHeight) };
+		constexpr BinaryEngine::Vector3f s_SunPosition{ 320.0f, 160.0f, 3.0f };
+		constexpr BinaryEngine::Vector2f s_SunScale{ 2.0f, 2.0f };
+		constexpr BinaryEngine::Vector2f s_StretchedSunScale{ 4.0f, 2.0f };
+		constexpr BinaryEngine::Vector3f s_OrbitChildPosition{ 10.0f, 0.0f, 0.1f };
+		constexpr BinaryEngine::Vector2f s_OrbitChildScale{ 0.5f, 0.5f };
+		constexpr float s_SunSpinDegreesPerSecond{ 40.0f };
+		constexpr float s_PlanetSpinDegreesPerSecond{ 120.0f };
+		constexpr BinaryEngine::Color s_SunTint{ 0xFF, 0xD0, 0x40 };
+		constexpr BinaryEngine::Color s_PlanetTint{ 0x80, 0xC0, 0xFF };
+		constexpr BinaryEngine::Color s_MoonTint{ 0xA0, 0xA0, 0xA0 };
 
 		struct FrameExample {
 			float CenterY{};
@@ -215,6 +225,11 @@ namespace Sandbox {
 			labelEntity.GetComponent<BinaryEngine::TransformComponent>().transform.Position = { s_FrameCenterX, example.CenterY - m_UiTextBaselineOffset, s_FrameLabelZ };
 			labelEntity.AddComponent<BinaryEngine::TextComponent>(m_FontHandle, std::string{ example.Label }, frameLabelSpecification);
 		}
+
+		m_SunEntity = CreateOrbitBody("Sun", s_SunTint);
+		m_SunEntity.GetComponent<BinaryEngine::TransformComponent>().transform = { .Position{ s_SunPosition }, .Scale{ s_SunScale } };
+		CreatePlanet();
+		CreateMoon();
 	}
 
 	void ShowcaseDemoState::OnDetach()
@@ -268,6 +283,11 @@ namespace Sandbox {
 		}
 
 		m_ShapeAngleDegrees = std::fmod(m_ShapeAngleDegrees + s_ShapeSpinDegreesPerSecond * dt.GetSeconds(), 360.0f);
+
+		float& sunRotation{ m_SunEntity.GetComponent<BinaryEngine::TransformComponent>().transform.Rotation };
+		sunRotation = std::fmod(sunRotation + s_SunSpinDegreesPerSecond * dt.GetSeconds(), 360.0f);
+		float& planetRotation{ m_PlanetEntity.GetComponent<BinaryEngine::LocalTransformComponent>().Transform.Rotation };
+		planetRotation = std::fmod(planetRotation + s_PlanetSpinDegreesPerSecond * dt.GetSeconds(), 360.0f);
 
 		m_HoveredButtonIndex = FindButtonAt(m_Camera.WindowToScreen(BinaryEngine::Input::GetMousePosition()), m_Camera.GetScreenViewSize().x);
 
@@ -417,6 +437,15 @@ namespace Sandbox {
 				return true;
 			}
 
+			case BinaryEngine::Key::T:
+			{
+				if (!event.IsRepeat())
+				{
+					ToggleSunStretch();
+				}
+				return true;
+			}
+
 			default: return false;
 		}
 	}
@@ -475,6 +504,33 @@ namespace Sandbox {
 
 			default: return;
 		}
+	}
+
+	BinaryEngine::Entity ShowcaseDemoState::CreateOrbitBody(std::string_view name, BinaryEngine::Color tint)
+	{
+		BinaryEngine::Entity body{ m_ActiveScene.CreateEntity(std::string{ name }) };
+		body.AddComponent<BinaryEngine::SpriteComponent>(m_CharacterTextureHandle, s_IconRegion).Specification.Tint = tint;
+		return body;
+	}
+
+	void ShowcaseDemoState::CreatePlanet()
+	{
+		m_PlanetEntity = CreateOrbitBody("Planet", s_PlanetTint);
+		m_PlanetEntity.SetParent(m_SunEntity);
+		m_PlanetEntity.GetComponent<BinaryEngine::LocalTransformComponent>().Transform = { .Position{ s_OrbitChildPosition }, .Scale{ s_OrbitChildScale } };
+	}
+
+	void ShowcaseDemoState::CreateMoon()
+	{
+		m_MoonEntity = CreateOrbitBody("Moon", s_MoonTint);
+		m_MoonEntity.SetParent(m_PlanetEntity);
+		m_MoonEntity.GetComponent<BinaryEngine::LocalTransformComponent>().Transform = { .Position{ s_OrbitChildPosition }, .Scale{ s_OrbitChildScale } };
+	}
+
+	void ShowcaseDemoState::ToggleSunStretch()
+	{
+		m_SunStretched = !m_SunStretched;
+		m_SunEntity.GetComponent<BinaryEngine::TransformComponent>().transform.Scale = m_SunStretched ? s_StretchedSunScale : s_SunScale;
 	}
 
 	BinaryEngine::Color ShowcaseDemoState::GetButtonTint(std::size_t buttonIndex) const

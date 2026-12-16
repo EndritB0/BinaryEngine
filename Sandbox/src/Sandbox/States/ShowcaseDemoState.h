@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <optional>
+#include <string_view>
 
 #include <BinaryEngine/Asset/AssetTypes.h>
 #include <BinaryEngine/Core/Color.h>
@@ -37,6 +38,10 @@ namespace Sandbox {
 		void DrawShapes();
 		void DrawButtons();
 		void DrawScrollList();
+		BinaryEngine::Entity CreateOrbitBody(std::string_view name, BinaryEngine::Color tint);
+		void CreatePlanet();
+		void CreateMoon();
+		void ToggleSunStretch();
 
 	private:
 		BinaryEngine::OrthographicCamera m_Camera{ m_Context.window.GetResolution(), m_Context.camera };
@@ -47,6 +52,9 @@ namespace Sandbox {
 		BinaryEngine::Entity m_PlayerEntity;
 		BinaryEngine::Entity m_AllyEntity;
 		BinaryEngine::Entity m_NameTagEntity;
+		BinaryEngine::Entity m_SunEntity;
+		BinaryEngine::Entity m_PlanetEntity;
+		BinaryEngine::Entity m_MoonEntity;
 		float m_ShapeAngleDegrees{ 0.0f };
 		BinaryEngine::Vector2f m_HudPanelCenter{ 0.0f, 0.0f };
 		BinaryEngine::Vector2f m_HudPanelSize{ 0.0f, 0.0f };
@@ -56,6 +64,7 @@ namespace Sandbox {
 		float m_AllyFlashSecondsLeft{ 0.0f };
 		float m_ListScroll{ 0.0f };
 		bool m_ClipsEnabled{ true };
+		bool m_SunStretched{ false };
 
 		BinaryEngine::AnimationClip m_IdleClip;
 		BinaryEngine::AnimationClip m_MovingClip;
