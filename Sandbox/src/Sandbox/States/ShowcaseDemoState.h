@@ -42,6 +42,8 @@ namespace Sandbox {
 		void CreatePlanet();
 		void CreateMoon();
 		void ToggleSunStretch();
+		void ToggleMoonAttachment();
+		void TogglePlanet();
 
 	private:
 		BinaryEngine::OrthographicCamera m_Camera{ m_Context.window.GetResolution(), m_Context.camera };

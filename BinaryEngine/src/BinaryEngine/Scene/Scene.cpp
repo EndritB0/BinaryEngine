@@ -234,4 +234,35 @@ namespace BinaryEngine {
 		return true;
 	}
 
+	void Scene::RemoveEntityParent(Entity child)
+	{
+		const entt::entity childHandle{ child };
+		if (!child.IsValid() || child != Entity{ childHandle, this })
+		{
+			CORE_WARN("[Scene] Can't remove {}'s parent: it was destroyed, or it belongs to another scene", childHandle);
+			return;
+		}
+
+		if (Detail::FindParent(m_Registry, childHandle) == entt::null)
+		{
+			CORE_WARN("[Scene] Can't remove {}'s parent: it has none", childHandle);
+			return;
+		}
+
+		Detail::UnlinkFromParent(m_Registry, childHandle);
+		m_Registry.remove<LocalTransformComponent>(childHandle);
+	}
+
+	Entity Scene::GetEntityParent(Entity child)
+	{
+		const entt::entity childHandle{ child };
+		if (!child.IsValid() || child != Entity{ childHandle, this })
+		{
+			return Entity{};
+		}
+
+		const entt::entity parentHandle{ Detail::FindParent(m_Registry, childHandle) };
+		return parentHandle == entt::null ? Entity{} : Entity{ parentHandle, this };
+	}
+
 }

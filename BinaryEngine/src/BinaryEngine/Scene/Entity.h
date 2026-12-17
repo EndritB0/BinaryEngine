@@ -62,6 +62,19 @@ namespace BinaryEngine {
 			return m_Scene != nullptr && m_Scene->SetEntityParent(*this, parent);
 		}
 
+		void RemoveParent()
+		{
+			if (m_Scene != nullptr)
+			{
+				m_Scene->RemoveEntityParent(*this);
+			}
+		}
+
+		Entity GetParent() const
+		{
+			return m_Scene != nullptr ? m_Scene->GetEntityParent(*this) : Entity{};
+		}
+
 		operator bool() const { return m_Handle != entt::null; }
 		operator entt::entity() const { return m_Handle; }
 

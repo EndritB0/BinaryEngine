@@ -21,7 +21,7 @@ namespace Sandbox {
 
 	namespace {
 
-		constexpr std::string_view s_HudText{ "Binary Engine\nWASD to move, scroll to zoom\nWalk over the red square, under the green circle\nMouse: hover and click the buttons, wheel over the list\nT: stretch the sun" };
+		constexpr std::string_view s_HudText{ "Binary Engine\nWASD to move, scroll to zoom\nWalk over the red square, under the green circle\nMouse: hover and click the buttons, wheel over the list\nR: detach the moon, X: remove the planet, T: stretch the sun" };
 		constexpr float s_HudTextSize{ 16.0f };
 		constexpr float s_HudTextLeft{ 8.0f };
 		constexpr float s_HudTextBaseline{ 20.0f };
@@ -286,8 +286,12 @@ namespace Sandbox {
 
 		float& sunRotation{ m_SunEntity.GetComponent<BinaryEngine::TransformComponent>().transform.Rotation };
 		sunRotation = std::fmod(sunRotation + s_SunSpinDegreesPerSecond * dt.GetSeconds(), 360.0f);
-		float& planetRotation{ m_PlanetEntity.GetComponent<BinaryEngine::LocalTransformComponent>().Transform.Rotation };
-		planetRotation = std::fmod(planetRotation + s_PlanetSpinDegreesPerSecond * dt.GetSeconds(), 360.0f);
+
+		if (m_PlanetEntity.IsValid())
+		{
+			float& planetRotation{ m_PlanetEntity.GetComponent<BinaryEngine::LocalTransformComponent>().Transform.Rotation };
+			planetRotation = std::fmod(planetRotation + s_PlanetSpinDegreesPerSecond * dt.GetSeconds(), 360.0f);
+		}
 
 		m_HoveredButtonIndex = FindButtonAt(m_Camera.WindowToScreen(BinaryEngine::Input::GetMousePosition()), m_Camera.GetScreenViewSize().x);
 
@@ -437,11 +441,29 @@ namespace Sandbox {
 				return true;
 			}
 
+			case BinaryEngine::Key::R:
+			{
+				if (!event.IsRepeat())
+				{
+					ToggleMoonAttachment();
+				}
+				return true;
+			}
+
 			case BinaryEngine::Key::T:
 			{
 				if (!event.IsRepeat())
 				{
 					ToggleSunStretch();
+				}
+				return true;
+			}
+
+			case BinaryEngine::Key::X:
+			{
+				if (!event.IsRepeat())
+				{
+					TogglePlanet();
 				}
 				return true;
 			}
@@ -531,6 +553,37 @@ namespace Sandbox {
 	{
 		m_SunStretched = !m_SunStretched;
 		m_SunEntity.GetComponent<BinaryEngine::TransformComponent>().transform.Scale = m_SunStretched ? s_StretchedSunScale : s_SunScale;
+	}
+
+	void ShowcaseDemoState::ToggleMoonAttachment()
+	{
+		if (!m_PlanetEntity.IsValid())
+		{
+			return;
+		}
+
+		if (m_MoonEntity.GetParent())
+		{
+			m_MoonEntity.RemoveParent();
+			return;
+		}
+
+		m_MoonEntity.SetParent(m_PlanetEntity);
+	}
+
+	void ShowcaseDemoState::TogglePlanet()
+	{
+		if (m_PlanetEntity.IsValid())
+		{
+			m_ActiveScene.DestroyEntity(m_PlanetEntity);
+			return;
+		}
+
+		CreatePlanet();
+		if (!m_MoonEntity.IsValid())
+		{
+			CreateMoon();
+		}
 	}
 
 	BinaryEngine::Color ShowcaseDemoState::GetButtonTint(std::size_t buttonIndex) const
